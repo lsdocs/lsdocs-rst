@@ -313,6 +313,7 @@ async fn docutils_conf_settings_apply() {
                 source: "a.rst".into(),
                 text: "See PEP 8.\n".into(),
                 syntax: Default::default(),
+                ..Default::default()
             },
             &ctx,
         )
