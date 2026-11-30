@@ -134,7 +134,7 @@ impl Parser for Rst {
             }
         }
         let (settings, files) = configured(ctx.settings());
-        let source_dir = ctx.site().source_dir.clone().filter(|_| files);
+        let source_dir = ctx.project().source_dir.clone().filter(|_| files);
         Ok(parse_configured(
             &params.source,
             &params.text,
