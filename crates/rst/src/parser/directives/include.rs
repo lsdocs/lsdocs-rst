@@ -11,7 +11,7 @@ use super::standard::{add_name, code_block, set_classes};
 use super::{Call, Failure, failure};
 use crate::files::{adapt_path, decode, os_error};
 use crate::lines::{Line, LineOrigin, lines_with, split_lines};
-use crate::nodes::{Kind, Node, Span, Text};
+use crate::nodes::{Element, Kind, Node, Span, Text};
 use crate::parser::document::{Document, ERROR, IncludeClip, SEVERE, WARNING, fixed};
 use crate::parser::machine::Machine;
 
@@ -122,7 +122,8 @@ pub(super) fn include(
     if doc.extensions.loader.is_none() {
         return Err(failure(WARNING, format!("\"{name}\" directive disabled.")));
     }
-    if call.has("parser") {
+    let foreign = call.has("parser");
+    if foreign && !doc.extensions.foreign_include {
         return Err(failure(
             ERROR,
             format!("The \"parser\" option of the \"{name}\" directive is not supported."),
@@ -151,6 +152,18 @@ pub(super) fn include(
         return Ok(vec![
             code_block(doc, call, &language, &text, 1, Some(&path)).into(),
         ]);
+    }
+    if foreign {
+        let parser = text_option(call, "parser").unwrap_or_default();
+        let mut node = Element::new(Kind::Other("foreign".into()))
+            .with_attr("parser", parser)
+            .with_attr("source", path.clone())
+            .with_child(Text::new(text, None));
+        if clip.0.is_some() || clip.1.is_some() || clip.2.is_some() || clip.3.is_some() {
+            node.attributes.set("clipped", "1");
+        }
+        node.span = call.span;
+        return Ok(vec![node.into()]);
     }
     insert(m, doc, call, &text, &path, tab_width, clip)?;
     Ok(Vec::new())

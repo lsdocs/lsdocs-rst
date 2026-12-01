@@ -40,6 +40,8 @@ pub(crate) struct Extensions {
     pub(crate) roles: HashMap<String, Arc<dyn Role>>,
     /// Keep unknown directives as generic nodes instead of reporting them.
     pub(crate) keep_unknown: bool,
+    /// Leave `include :parser:` to the caller as a `foreign` element.
+    pub(crate) foreign_include: bool,
     /// Run docutils' transforms after parsing.
     pub(crate) transforms: bool,
     /// Reads files for `include` and the `:file:` options.
@@ -112,6 +114,21 @@ impl Parser {
     /// reported as docutils reports it: an INFO and an ERROR message.
     pub fn keep_unknown_directives(mut self, keep: bool) -> Self {
         Arc::make_mut(&mut self.extensions).keep_unknown = keep;
+        self
+    }
+
+    /// With `foreign`, `include` with a `:parser:` option reads and clips
+    /// the file as usual, then becomes an element of kind `foreign` for
+    /// the caller to parse with that parser: its `parser` (the option's
+    /// value), `source` (the file's path) and, if a clipping option
+    /// selected part of the file, `clipped` as attributes, the clipped
+    /// text as its one text child, and the directive's span. (docutils
+    /// parses such text into a separate document, with that document's own
+    /// transforms, and inserts its children.) `:literal:` and `:code:` take
+    /// precedence, as in docutils. Without (the default), the option is
+    /// reported as unsupported.
+    pub fn foreign_include(mut self, foreign: bool) -> Self {
+        Arc::make_mut(&mut self.extensions).foreign_include = foreign;
         self
     }
 

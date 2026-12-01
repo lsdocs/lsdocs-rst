@@ -388,3 +388,73 @@ fn diagnostics_about_included_files_have_spans_there() {
         "{diagnostics:#?}"
     );
 }
+
+/// Parses `text` with the plugin as a fragment of `page.md`, from `origin`.
+async fn fragment(
+    text: &str,
+    context: lsdocs_plugin_sdk::protocol::FragmentContext,
+) -> lsdocs_plugin_sdk::protocol::ParseResult {
+    use lsdocs_plugin_sdk::Parser as _;
+    use lsdocs_plugin_sdk::protocol::{Fragment, Origin, ParseParams};
+    let plugin = crate::plugin();
+    let setup = plugin.setup(&Default::default()).unwrap();
+    let ctx = lsdocs_plugin_sdk::testing::context(&setup);
+    crate::Rst::default()
+        .parse(
+            ParseParams {
+                source: "page.md".into(),
+                text: text.into(),
+                fragment: Some(Fragment { context }),
+                origin: Some(Origin {
+                    source: "page.md".into(),
+                    offset: 100,
+                }),
+                ..Default::default()
+            },
+            &ctx,
+        )
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn block_fragments_keep_field_lists_and_sections() {
+    use lsdocs_plugin_sdk::protocol::FragmentContext;
+    let result = fragment(
+        ":author: Me\n\nTitle\n=====\n\nText.\n",
+        FragmentContext::Block,
+    )
+    .await;
+    let mut document = Document::new("page.md");
+    document.children = result.document.children;
+    // The field list stays (no docinfo), the title makes a section.
+    assert_eq!(
+        kinds(&document)[..2],
+        ["definition_list".to_owned(), "definition_term".to_owned()],
+        "{:?}",
+        kinds(&document)
+    );
+    assert!(document.metadata.is_empty());
+    assert!(kinds(&document).contains(&"section".to_owned()));
+}
+
+#[tokio::test]
+async fn inline_fragments_and_origin() {
+    use lsdocs_plugin_sdk::protocol::FragmentContext;
+    let result = fragment("Some *text* and `broken <`_", FragmentContext::Inline).await;
+    let kinds: Vec<String> = result
+        .document
+        .children
+        .iter()
+        .map(|n| n.kind().into_owned())
+        .collect();
+    assert_eq!(kinds[..3], ["text", "emphasis", "text"], "{kinds:?}");
+    // Diagnostics name the origin and are shifted by its offset; node
+    // spans stay relative to the text.
+    assert!(!result.diagnostics.is_empty());
+    for d in &result.diagnostics {
+        assert_eq!(d.source.as_deref(), Some("page.md"));
+        assert!(d.span.is_none_or(|s| s.start >= 100), "{d:?}");
+    }
+    assert!(result.document.children[1].span().unwrap().start < 100);
+}
