@@ -512,6 +512,7 @@ impl Cx<'_> {
                 return;
             }
             Kind::Other(name) if name == "directive" => self.directive(e),
+            Kind::Other(name) if name == "foreign" => foreign(e),
             Kind::Other(name) if name == super::DIRECTIVE => self.declared(e, depth),
             // Invisible, or handled by their parents.
             Kind::Comment
@@ -1010,6 +1011,25 @@ fn image(e: &Element) -> dt::Node {
         url: attr(e, "uri").unwrap_or_default().to_owned(),
         alt: attr(e, "alt").unwrap_or_default().to_owned(),
         title: None,
+    }
+    .into()
+}
+
+/// `include :parser:` (a `foreign` element): an `include` custom node
+/// holding the file's text, filled through `host/parse` by the plugin
+/// (see `crate::foreign`).
+fn foreign(e: &Element) -> dt::Node {
+    let mut attrs = std::collections::BTreeMap::new();
+    for name in ["parser", "source", "clipped"] {
+        if let Some(value) = attr(e, name) {
+            attrs.insert(name.to_owned(), json!(value));
+        }
+    }
+    Custom {
+        span: span(e.span),
+        kind: crate::foreign::INCLUDE.into(),
+        attrs,
+        children: vec![dt::text(e.astext())],
     }
     .into()
 }

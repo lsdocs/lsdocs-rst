@@ -115,3 +115,58 @@ fn circular_inclusion_is_reported() {
         "{out}"
     );
 }
+
+#[test]
+fn include_parser_is_unsupported_unless_foreign() {
+    let tree = Parser::new()
+        .file_loader(files(&[("part.md", "# Part\n")]))
+        .parse(".. include:: part.md\n   :parser: markdown\n");
+    let out = tree.pformat();
+    assert!(
+        out.contains("The \"parser\" option of the \"include\" directive is not supported."),
+        "{out}"
+    );
+}
+
+#[test]
+fn foreign_includes_are_left_to_the_caller() {
+    let text = "Main.\n\n.. include:: part.md\n   :parser: markdown\n   :start-after: cut\n";
+    let tree = Parser::new()
+        .source("docs/index.rst")
+        .foreign_include(true)
+        .file_loader(files(&[(
+            "docs/part.md",
+            "Skipped.\ncut\n# Part\n\nText.\n",
+        )]))
+        .parse(text);
+    let foreign: Vec<_> = tree
+        .elements()
+        .filter(|e| e.kind == Kind::Other("foreign".into()))
+        .collect();
+    assert_eq!(foreign.len(), 1, "{}", tree.pformat());
+    let node = foreign[0];
+    assert_eq!(node.attributes.get_str("parser"), Some("markdown"));
+    assert_eq!(node.attributes.get_str("source"), Some("docs/part.md"));
+    assert_eq!(node.astext(), "\n# Part\n\nText.\n");
+    let at = text.find(".. include").unwrap();
+    assert_eq!(node.span.map(|s| s.start), Some(at));
+    assert!(
+        !tree.pformat().contains("system_message"),
+        "{}",
+        tree.pformat()
+    );
+}
+
+#[test]
+fn literal_and_code_win_over_a_foreign_parser() {
+    let tree = Parser::new()
+        .foreign_include(true)
+        .file_loader(files(&[("part.md", "# Part\n")]))
+        .parse(".. include:: part.md\n   :parser: markdown\n   :literal:\n");
+    assert!(tree.elements().any(|e| e.kind == Kind::LiteralBlock));
+    assert!(
+        !tree
+            .elements()
+            .any(|e| e.kind == Kind::Other("foreign".into()))
+    );
+}

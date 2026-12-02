@@ -29,14 +29,26 @@ Items marked `[ ]` under TODO are also limitations until done. The
 - In lsdocs, a diagnostic about an included file spans the whole line
   it is on (in that file), not the problem's characters: elements from
   an included file have spans at the `include` directive.
+- In lsdocs, `include :parser:` hands the file to the host's parser for
+  it (docutils' names `markdown`, `md`, `commonmark`, `recommonmark` and
+  `myst` mean the `md` parser; the reStructuredText names, `rst`; any
+  other name is taken as a file extension). Its nodes are inserted as
+  docutils inserts those of the separate document it parses, but
+  references in the page cannot resolve to targets in the included file
+  (docutils shares their names): they are left to the host. Diagnostics
+  about a file clipped with `:start-line:` and friends point at the
+  `include` directive. A file included again while being included for the
+  same page is reported as a circular inclusion.
 
 ## TODO
 
 ### lsdocs-rst
 
-- [ ] `include :parser:` is reported as unsupported; docutils' standard
-      include files (`<isonum.txt>`, `<s5defs.txt>`, ...) are not bundled
-      (the path goes to the loader as written).
+- [ ] `include :parser:` is reported as unsupported unless the caller
+      takes it (`Parser::foreign_include`, as parser-rst does): there is no
+      Markdown parser here. docutils' standard include files
+      (`<isonum.txt>`, `<s5defs.txt>`, ...) are not bundled (the path goes
+      to the loader as written).
 - [ ] `:encoding:` accepts every name Python knows, but only UTF-8
       (`utf-8-sig` too), Latin-1 and ASCII decode; others are an error.
 - [ ] docutils prints `line="True"` for messages it reports with

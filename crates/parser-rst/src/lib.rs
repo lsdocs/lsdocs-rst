@@ -52,6 +52,9 @@
 
 mod conf;
 mod convert;
+mod foreign;
+#[cfg(test)]
+mod foreign_tests;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -104,6 +107,8 @@ fn load(config: &ConfigInfo) -> Result<config::Loaded, String> {
 pub struct Rst {
     /// Whether the settings' warnings were reported (once a session).
     warned: Arc<AtomicBool>,
+    /// Files being included through the host (`include :parser:`).
+    in_flight: foreign::InFlight,
 }
 
 /// The docutils settings and `file_insertion_enabled` from the plugin's
@@ -133,15 +138,32 @@ impl Parser for Rst {
                 ctx.warn(warning).await;
             }
         }
-        let (settings, files) = configured(ctx.settings());
+        let (mut settings, files) = configured(ctx.settings());
+        if params.fragment.is_some() {
+            // A fragment has no metadata: a leading field list stays.
+            settings.docinfo_xform = false;
+        }
         let source_dir = ctx.project().source_dir.clone().filter(|_| files);
-        Ok(parse_configured(
+        let mut result = parse_configured(
             &params.source,
             &params.text,
             source_dir.as_deref(),
             &params.syntax,
             settings,
-        ))
+            true,
+        );
+        foreign::Fill {
+            params: &params,
+            ctx,
+            in_flight: &self.in_flight,
+            diagnostics: &mut result.diagnostics,
+            dependencies: &mut result.dependencies,
+        }
+        .fill(&mut result.document.children, 0)
+        .await;
+        result.dependencies.sort();
+        result.dependencies.dedup();
+        Ok(lsdocs_plugin_sdk::fragment::finish(&params, result))
     }
 }
 
@@ -149,7 +171,7 @@ impl Parser for Rst {
 /// the document title, unknown directives kept, task lists on, and the directives and
 /// roles of `syntax`; with `source_dir`, files are read from it.
 pub fn rst_parser(source: &str, source_dir: Option<&str>, syntax: &Syntax) -> lsdocs_rst::Parser {
-    rst_parser_recording(source, source_dir, syntax, None, conf::defaults())
+    rst_parser_recording(source, source_dir, syntax, None, conf::defaults(), false)
 }
 
 /// [`rst_parser`], noting every file directives read (or look for) in
@@ -160,13 +182,15 @@ fn rst_parser_recording(
     syntax: &Syntax,
     read: Option<Arc<Mutex<Reads>>>,
     settings: lsdocs_rst::Settings,
+    foreign: bool,
 ) -> lsdocs_rst::Parser {
     let mut parser = lsdocs_rst::Parser::new()
         .settings(settings)
         .source(source)
         .transforms(true)
         .doctitle(false)
-        .keep_unknown_directives(true);
+        .keep_unknown_directives(true)
+        .foreign_include(foreign);
     for directive in &syntax.directives {
         parser = parser.directive(&directive.name, Declared(directive.clone()));
     }
@@ -227,7 +251,7 @@ pub fn parse_with_dependencies(
     source_dir: Option<&str>,
     syntax: &Syntax,
 ) -> ParseResult {
-    parse_configured(source, text, source_dir, syntax, conf::defaults())
+    parse_configured(source, text, source_dir, syntax, conf::defaults(), false)
 }
 
 /// [`parse_with_dependencies`] with docutils settings.
@@ -237,11 +261,18 @@ fn parse_configured(
     source_dir: Option<&str>,
     syntax: &Syntax,
     settings: lsdocs_rst::Settings,
+    foreign: bool,
 ) -> ParseResult {
     let read = Arc::new(Mutex::new(Reads::default()));
-    let (tree, messages) =
-        rst_parser_recording(source, source_dir, syntax, Some(read.clone()), settings)
-            .parse_with_messages(text);
+    let parser = rst_parser_recording(
+        source,
+        source_dir,
+        syntax,
+        Some(read.clone()),
+        settings,
+        foreign,
+    );
+    let (tree, messages) = parser.parse_with_messages(text);
     let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
     let (document, diagnostics) =
         convert::convert_with_included(source, text, &tree, &messages, &read.texts);
@@ -268,7 +299,7 @@ pub fn parse(
     lsdocs_plugin_sdk::doctree::Document,
     Vec<lsdocs_plugin_sdk::protocol::Diagnostic>,
 ) {
-    let result = parse_configured(source, text, source_dir, syntax, conf::defaults());
+    let result = parse_configured(source, text, source_dir, syntax, conf::defaults(), false);
     (result.document, result.diagnostics)
 }
 
