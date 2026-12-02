@@ -458,3 +458,43 @@ async fn inline_fragments_and_origin() {
     }
     assert!(result.document.children[1].span().unwrap().start < 100);
 }
+
+/// The `ObjectTarget`s of `d`, as (id, name, display).
+fn object_targets(d: &Document) -> Vec<(String, String, Option<String>)> {
+    d.descendants()
+        .filter_map(|n| match n {
+            Node::ObjectTarget(t) => {
+                assert_eq!((t.domain.as_str(), t.kind.as_str()), ("std", "label"));
+                Some((t.id.clone(), t.name.clone(), t.display.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn explicit_label_is_an_object_target() {
+    let (d, diagnostics) = doc(".. _My Label:\n\nA paragraph.\n");
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    assert_eq!(
+        object_targets(&d),
+        [("my-label".into(), "my label".into(), None)]
+    );
+    assert!(!kinds(&d).contains(&"anchor".to_owned()), "{d:?}");
+}
+
+#[test]
+fn section_label_is_an_object_target_with_its_title() {
+    let (d, diagnostics) = doc(".. _intro:\n\nIntroduction\n============\n\nText.\n");
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    let Node::Section(s) = &d.children[0] else {
+        panic!("{d:?}")
+    };
+    assert_eq!(s.id.as_deref(), Some("intro"));
+    // Inside the section, after its heading.
+    assert!(matches!(s.children[1], Node::ObjectTarget(_)), "{s:?}");
+    assert_eq!(
+        object_targets(&d),
+        [("intro".into(), "intro".into(), Some("Introduction".into()))]
+    );
+}

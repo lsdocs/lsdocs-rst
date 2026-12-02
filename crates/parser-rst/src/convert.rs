@@ -127,6 +127,27 @@ fn anchor(id: &str) -> dt::Node {
     .into()
 }
 
+/// An author's label `id` on `e`, as a `std:label` object: its name is the
+/// one of `e`'s names that `id` was made from (else the id), and `display`
+/// is the title of the section it labels.
+fn label(e: &Element, id: &str, display: Option<&str>) -> dt::Node {
+    let name = e
+        .attributes
+        .get_list("names")
+        .iter()
+        .find(|n| lsdocs_rst::make_id(n) == id)
+        .map_or(id, String::as_str);
+    dt::ObjectTarget {
+        span: None,
+        id: id.to_owned(),
+        domain: "std".to_owned(),
+        kind: "label".to_owned(),
+        name: name.to_owned(),
+        display: display.map(str::to_owned),
+    }
+    .into()
+}
+
 /// The text of a literal block, without the line numbers of
 /// `:number-lines:`.
 fn code_text(e: &Element) -> String {
@@ -262,7 +283,7 @@ impl Cx<'_> {
 
     fn block(&mut self, e: &Element, depth: u8, out: &mut Vec<dt::Node>) {
         if !matches!(e.kind, Kind::Section | Kind::Figure) {
-            out.extend(explicit_ids(e).iter().map(|id| anchor(id)));
+            out.extend(explicit_ids(e).iter().map(|id| label(e, id, None)));
         }
         let s = span(e.span);
         let node: dt::Node = match &e.kind {
@@ -531,15 +552,16 @@ impl Cx<'_> {
 
     fn section(&mut self, e: &Element, depth: u8) -> dt::Node {
         let depth = depth.saturating_add(1);
-        let mut explicit = explicit_ids(e);
+        let labels = explicit_ids(e);
+        let mut explicit = labels.clone();
         // docutils' id from the title, if something links to it.
-        if let Some(own) = ids(e).first()
-            && self.refids.contains(own)
-        {
+        let own = ids(e).first().filter(|own| self.refids.contains(*own));
+        if let Some(own) = own {
             explicit.push(own.clone());
         }
         let mut children = Vec::new();
-        if let Some(title) = children_of(e, &Kind::Title).next() {
+        let title = children_of(e, &Kind::Title).next();
+        if let Some(title) = title {
             children.push(
                 Heading {
                     span: span(title.span),
@@ -551,7 +573,14 @@ impl Cx<'_> {
             );
         }
         let id = (!explicit.is_empty()).then(|| explicit.remove(0));
-        children.extend(explicit.iter().map(|id| anchor(id)));
+        // Every label is an object, the section's id included (the host
+        // allows that one id twice); the title's own id stays an anchor.
+        let display = title.map(Element::astext);
+        children.extend(labels.iter().map(|id| label(e, id, display.as_deref())));
+        children.extend(
+            own.filter(|own| id.as_ref() != Some(*own))
+                .map(|own| anchor(own)),
+        );
         for child in e.elements() {
             if child.kind != Kind::Title {
                 self.block(child, depth, &mut children);
@@ -663,7 +692,7 @@ impl Cx<'_> {
         }
         let mut ids = ids.into_iter();
         let id = ids.next();
-        out.extend(ids.map(|id| anchor(&id)));
+        out.extend(ids.map(|id| label(e, &id, None)));
         let mut children = Vec::new();
         let mut caption = None;
         for child in e.elements() {
@@ -955,7 +984,10 @@ impl Cx<'_> {
             }
             .into(),
             Kind::Target => {
-                let mut out: Vec<dt::Node> = explicit_ids(e).iter().map(|id| anchor(id)).collect();
+                let mut out: Vec<dt::Node> = explicit_ids(e)
+                    .iter()
+                    .map(|id| label(e, id, None))
+                    .collect();
                 out.extend(self.inlines(&e.children));
                 return out;
             }
