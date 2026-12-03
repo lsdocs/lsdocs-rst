@@ -132,6 +132,25 @@ fn declared_directives_and_roles_become_custom_nodes() {
 }
 
 #[test]
+fn declared_domain_patterns_name_the_role_as_written() {
+    let syntax = json!({"roles": [{"name": "py:*"}]});
+    let (d, diagnostics) = with_syntax(
+        ":py:func:`os.path.join` and :Py:Class:`A`
+",
+        syntax,
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    let value = serde_json::to_value(&d.children).unwrap();
+    let para = &value[0]["children"];
+    assert_eq!(para[0]["kind"], "role");
+    assert_eq!(
+        para[0]["attrs"],
+        json!({"name": "py:func", "text": "os.path.join"})
+    );
+    assert_eq!(para[2]["attrs"], json!({"name": "py:class", "text": "A"}));
+}
+
+#[test]
 fn bibliographic_fields_are_metadata() {
     let (d, _) =
         doc(":Author: Me\n:Authors: A; B\n:Version: 1.0\n:Title: Custom title\n\nTitle\n=====\n");
