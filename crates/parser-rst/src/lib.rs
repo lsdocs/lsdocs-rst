@@ -195,7 +195,7 @@ fn rst_parser_recording(
         parser = parser.directive(&directive.name, Declared(directive.clone()));
     }
     for role in &syntax.roles {
-        parser = parser.role(&role.name, DeclaredRole(role.name.clone()));
+        parser = parser.role(&role.name, DeclaredRole);
     }
     if let Some(dir) = source_dir {
         parser = match read {
@@ -386,15 +386,17 @@ impl Directive for Declared {
     }
 }
 
-/// A role a plugin declared: its name and text, for `convert` to turn
-/// into a custom node.
-struct DeclaredRole(String);
+/// A role a plugin declared (by name or domain pattern): its name and
+/// text, for `convert` to turn into a custom node.
+struct DeclaredRole;
 
 impl Role for DeclaredRole {
     fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<Node>, DirectiveError> {
         let text = cx.text();
         let mut node = Element::new(Kind::Other(ROLE.into()))
-            .with_attr("name", self.0.as_str())
+            // The role as written (lower-cased, as role names are), which
+            // a domain pattern (`py:*`) does not say.
+            .with_attr("name", cx.name().to_lowercase().as_str())
             .with_attr("text", text.as_str());
         node.span = cx.span();
         node.children.push(Text::new(text, cx.span()).into());

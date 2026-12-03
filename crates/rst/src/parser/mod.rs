@@ -99,7 +99,11 @@ impl Parser {
     }
 
     /// Adds an interpreted text role under `name` (case-insensitive). It
-    /// takes precedence over a standard role of the same name.
+    /// takes precedence over a standard role of the same name. A name
+    /// `<domain>:*` (e.g. `py:*`) covers every role of that domain not
+    /// added by name (`py:func`, ...); [`RoleContext::name`] says which.
+    ///
+    /// [`RoleContext::name`]: crate::RoleContext::name
     pub fn role(mut self, name: &str, role: impl Role + 'static) -> Self {
         Arc::make_mut(&mut self.extensions)
             .roles

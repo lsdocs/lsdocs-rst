@@ -198,7 +198,16 @@ pub(crate) fn lookup(
     if let Some(role) = doc.roles.get(&normname) {
         return (Some(role.clone()), Vec::new());
     }
-    if let Some(user) = doc.extensions.roles.get(&normname).cloned() {
+    // A role registered by name, else by its domain's pattern
+    // (`py:*` for `py:func`).
+    let registered_user = doc.extensions.roles.get(&normname).cloned().or_else(|| {
+        let (domain, role) = normname.split_once(':')?;
+        if domain.is_empty() || role.is_empty() {
+            return None;
+        }
+        doc.extensions.roles.get(&format!("{domain}:*")).cloned()
+    });
+    if let Some(user) = registered_user {
         let role = Role {
             canonical: String::new(),
             options: Vec::new(),

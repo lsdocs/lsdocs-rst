@@ -116,6 +116,71 @@ fn registered_role_and_custom_role_on_it() {
     assert!(out.contains("nothing to shout"), "{out}");
 }
 
+/// `` :x:`text` ``: the role's name as written, in emphasis.
+struct Named;
+
+impl Role for Named {
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<Node>, DirectiveError> {
+        let name = format!("{}={}", cx.name(), cx.text());
+        Ok(vec![
+            Element::new(Kind::Emphasis)
+                .with_child(Text::new(name, cx.span()))
+                .into(),
+        ])
+    }
+}
+
+#[test]
+fn domain_pattern_role_covers_the_domain() {
+    let parser = Parser::new().role("py:*", Named).role("py:func", Shout);
+    let out = pformat(
+        &parser,
+        ":py:class:`A` :PY:Meth:`b` :py:func:`f`
+",
+    );
+    // The pattern's role sees the name as written.
+    assert!(
+        out.contains(
+            "<emphasis>
+            py:class=A"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "<emphasis>
+            PY:Meth=b"
+        ),
+        "{out}"
+    );
+    // A role registered by name wins.
+    assert!(
+        out.contains(
+            "<strong>
+            F"
+        ),
+        "{out}"
+    );
+    // Other domains, and the bare domain, stay unknown.
+    let out = pformat(
+        &parser,
+        ":cpp:func:`g`
+",
+    );
+    assert!(
+        out.contains("Unknown interpreted text role \"cpp:func\""),
+        "{out}"
+    );
+    let out = pformat(
+        &parser, ":py:`g`
+",
+    );
+    assert!(
+        out.contains("Unknown interpreted text role \"py\""),
+        "{out}"
+    );
+}
+
 #[test]
 fn unknown_directives_kept() {
     let parser = Parser::new().keep_unknown_directives(true);
