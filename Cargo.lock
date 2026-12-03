@@ -222,7 +222,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1832accd5a4ca2795ace4d05d15c4039be15b62d3b950eff99746a990e3cc10"
 dependencies = [
  "cfg-if",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -243,7 +243,7 @@ dependencies = [
 [[package]]
 name = "lsdocs-doctree"
 version = "0.1.0"
-source = "git+https://github.com/lsdocs/lsdocs-doctree?branch=main#621f9927177c2257143102e293e1345156d25e15"
+source = "git+https://github.com/lsdocs/lsdocs-doctree?branch=main#ab03b3d62587b993d5db010697bcf325b6d6703a"
 dependencies = [
  "serde",
  "serde_json",
@@ -262,7 +262,7 @@ dependencies = [
 [[package]]
 name = "lsdocs-plugin-sdk"
 version = "0.1.0"
-source = "git+https://github.com/lsdocs/lsdocs-plugin-sdk?branch=main#0098910447e9ca1bac43d23c4605d0598f2f8bf2"
+source = "git+https://github.com/lsdocs/lsdocs-plugin-sdk?branch=main#037e4b09590c58db946b2a78840a76588d7aedb0"
 dependencies = [
  "lsdocs-protocol",
  "lsdocs-rpc",
@@ -275,7 +275,7 @@ dependencies = [
 [[package]]
 name = "lsdocs-protocol"
 version = "0.1.0"
-source = "git+https://github.com/lsdocs/lsdocs-protocol?branch=main#0415d8eebc85416a87feaf5d350f19c29a6f22fa"
+source = "git+https://github.com/lsdocs/lsdocs-protocol?branch=main#60fa3dbe64971eb44f7116813eae454a8165d62e"
 dependencies = [
  "lsdocs-doctree",
  "rmp-serde",
@@ -287,7 +287,7 @@ dependencies = [
 [[package]]
 name = "lsdocs-rpc"
 version = "0.1.0"
-source = "git+https://github.com/lsdocs/lsdocs-plugin-sdk?branch=main#0098910447e9ca1bac43d23c4605d0598f2f8bf2"
+source = "git+https://github.com/lsdocs/lsdocs-plugin-sdk?branch=main#037e4b09590c58db946b2a78840a76588d7aedb0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -300,7 +300,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
- "windows-sys",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -384,7 +384,7 @@ checksum = "20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a"
 dependencies = [
  "libc",
  "wasi",
- "windows-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -541,7 +541,7 @@ dependencies = [
  "libc",
  "redox_syscall",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -790,7 +790,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -839,7 +839,7 @@ dependencies = [
  "pin-project-lite",
  "socket2",
  "tokio-macros",
- "windows-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -974,12 +974,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-sys"
 version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link 0.101.0",
 ]
 
 [[package]]
