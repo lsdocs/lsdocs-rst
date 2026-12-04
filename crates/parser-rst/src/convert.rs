@@ -282,7 +282,11 @@ impl Cx<'_> {
     }
 
     fn block(&mut self, e: &Element, depth: u8, out: &mut Vec<dt::Node>) {
-        if !matches!(e.kind, Kind::Section | Kind::Figure) {
+        // An external or indirect target names a URL, not a place here:
+        // not a label (Sphinx skips targets with a `refuri` too).
+        let points_away =
+            e.kind == Kind::Target && (attr(e, "refuri").is_some() || attr(e, "refname").is_some());
+        if !matches!(e.kind, Kind::Section | Kind::Figure) && !points_away {
             out.extend(explicit_ids(e).iter().map(|id| label(e, id, None)));
         }
         let s = span(e.span);

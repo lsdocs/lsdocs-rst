@@ -503,6 +503,22 @@ fn explicit_label_is_an_object_target() {
 }
 
 #[test]
+fn external_and_indirect_targets_are_not_labels() {
+    let (d, diagnostics) = doc(".. _python: https://www.python.org/
+.. _snake: python_
+
+         Use python_ and snake_.
+
+.. _local:
+
+A paragraph.
+");
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    // Only the internal one: the others name URLs, not places in the page.
+    assert_eq!(object_targets(&d), [("local".into(), "local".into(), None)]);
+}
+
+#[test]
 fn section_label_is_an_object_target_with_its_title() {
     let (d, diagnostics) = doc(".. _intro:\n\nIntroduction\n============\n\nText.\n");
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
