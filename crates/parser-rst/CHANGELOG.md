@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/lsdocs/lsdocs-rst/compare/lsdocs-parser-rst/v0.1.0...lsdocs-parser-rst/v0.2.0) - 2026-12-04
+
+### Added
+
+- let a registered role cover a domain (py:*) ([#58](https://github.com/lsdocs/lsdocs-rst/pull/58))
+- [**breaking**] explicit labels become ObjectTarget nodes ([#56](https://github.com/lsdocs/lsdocs-rst/pull/56))
+- *(parser-rst)* include :parser: through host/parse, fragment requests ([#51](https://github.com/lsdocs/lsdocs-rst/pull/51))
+- *(parser-rst)* [**breaking**] protocol 1.0-rc.1, source_dir from the project ([#49](https://github.com/lsdocs/lsdocs-rst/pull/49))
+- *(rst)* task lists, on by default in the lsdocs plugin ([#46](https://github.com/lsdocs/lsdocs-rst/pull/46))
+
+### Fixed
+
+- *(parser-rst)* external and indirect targets are not labels ([#60](https://github.com/lsdocs/lsdocs-rst/pull/60))
+- *(parser-rst)* spans for diagnostics about included files ([#47](https://github.com/lsdocs/lsdocs-rst/pull/47))
+
 ## [0.1.0](https://github.com/lsdocs/lsdocs-rst/releases/tag/lsdocs-parser-rst/v0.1.0) - 2026-11-22
 
 ### Added
