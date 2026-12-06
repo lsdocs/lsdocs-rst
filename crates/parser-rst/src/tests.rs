@@ -533,3 +533,14 @@ fn section_label_is_an_object_target_with_its_title() {
         [("intro".into(), "intro".into(), Some("Introduction".into()))]
     );
 }
+
+/// The plugin is a parser only: it declares no hooks and defines no
+/// roles, directives or node kinds (those come from other plugins and
+/// reach it as `syntax`). A change here is a visible diff.
+#[test]
+fn declares_hooks() {
+    let caps = crate::plugin().capabilities();
+    assert!(caps.hooks.is_empty(), "{:?}", caps.hooks);
+    assert_eq!(caps.defines, Default::default());
+    assert_eq!(caps.parse.unwrap().extensions, ["rst"]);
+}
