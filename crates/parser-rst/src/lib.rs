@@ -25,14 +25,18 @@
 //!   (paragraphs with line breaks).
 //! - **Custom kinds:** topics (`topic`, `contents`, `dedication`,
 //!   `abstract`), `sidebar`, `rubric`, `container`, `legend`, `header`
-//!   and `footer`. A directive with no implementation becomes a custom
-//!   node of its name, with `argument`, `options` and `content`
-//!   attributes, for transformers to handle.
+//!   and `footer`. A directive with no implementation becomes a
+//!   `directive` node with its `argument`, `options` and `content`, for
+//!   plugins to handle.
+//! - **Built-ins:** every directive and role of `lsdocs_rst`'s standard
+//!   set is declared as the parser's built-ins ([`builtins`]), so a
+//!   plugin redefining one must mark it an override.
 //! - **Syntax extensions:** directives and roles plugins declare (see
 //!   "Syntax extensions" in `spec/wire.md`) are parsed by their
-//!   declaration, into the custom nodes the spec describes: a
-//!   directive's options are checked and its content parsed if it is
-//!   markup; a role keeps its text.
+//!   declaration, into `directive` and `role` nodes: a directive's
+//!   options are checked and its content parsed if it is markup (an
+//!   inline argument is a first `custom:directive_argument` child); a
+//!   role keeps its text.
 //! - **Diagnostics:** docutils' warnings and errors become warnings, its
 //!   severe errors errors; info messages are dropped.
 //! - **Files:** `include`, `raw` and `csv-table` read files from the
@@ -63,7 +67,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use lsdocs_plugin_sdk::doctree::Value;
 use lsdocs_plugin_sdk::protocol::ConfigInfo;
 use lsdocs_plugin_sdk::protocol::{
-    ArgumentSyntax, ContentSyntax, DirectiveSyntax, OptionSyntax, ParseParams, ParseResult, Syntax,
+    ArgumentSyntax, Builtins, ContentSyntax, DirectiveSyntax, OptionSyntax, ParseParams,
+    ParseResult, RoleSyntax, Syntax,
 };
 use lsdocs_plugin_sdk::{Context, Parser, Plugin, PluginResult, config};
 use lsdocs_rst::nodes::{Element, Kind, Node, Text};
@@ -130,6 +135,10 @@ impl Parser for Rst {
         vec!["rst".into()]
     }
 
+    fn builtins(&self) -> Builtins {
+        builtins()
+    }
+
     async fn parse(&self, params: ParseParams, ctx: &Context) -> PluginResult<ParseResult> {
         if !self.warned.swap(true, Ordering::Relaxed)
             && let Some(Value::Array(warnings)) = ctx.settings().get("warnings")
@@ -165,6 +174,64 @@ impl Parser for Rst {
         result.dependencies.dedup();
         Ok(lsdocs_plugin_sdk::fragment::finish(&params, result))
     }
+}
+
+/// Standard directives whose content is text, not markup.
+const TEXT_CONTENT: &[&str] = &[
+    "code",
+    "code-block",
+    "sourcecode",
+    "math",
+    "raw",
+    "csv-table",
+    "parsed-literal",
+    "line-block",
+    "meta",
+];
+
+/// What reStructuredText builds in: every directive and role of
+/// `lsdocs_rst`'s standard set, declared as that set parses them.
+pub fn builtins() -> Builtins {
+    let directives = lsdocs_rst::standard_directives()
+        .into_iter()
+        .filter_map(|name| {
+            let spec = lsdocs_rst::standard_spec(name)?;
+            let content = if !spec.has_content {
+                ContentSyntax::None
+            } else if TEXT_CONTENT.contains(&name) {
+                ContentSyntax::Text
+            } else {
+                ContentSyntax::Blocks
+            };
+            Some(DirectiveSyntax {
+                name: name.to_owned(),
+                required_arguments: u32::try_from(spec.required_arguments).unwrap_or(u32::MAX),
+                optional_arguments: u32::try_from(spec.optional_arguments).unwrap_or(u32::MAX),
+                final_argument_whitespace: spec.final_argument_whitespace,
+                options: spec
+                    .options
+                    .into_iter()
+                    .map(|(option, kind)| {
+                        let kind = match kind {
+                            OptionKind::Flag => OptionSyntax::Flag,
+                            OptionKind::RequiredText => OptionSyntax::Required,
+                            _ => OptionSyntax::Value,
+                        };
+                        (option, kind)
+                    })
+                    .collect(),
+                content,
+                ..DirectiveSyntax::default()
+            })
+        })
+        .collect();
+    let roles = lsdocs_rst::standard_roles()
+        .into_iter()
+        .map(|name| RoleSyntax {
+            name: name.to_owned(),
+        })
+        .collect();
+    Builtins { directives, roles }
 }
 
 /// The `lsdocs-rst` parser the plugin uses: docutils' transforms without

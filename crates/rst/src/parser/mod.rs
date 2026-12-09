@@ -15,6 +15,9 @@ mod explicit;
 mod inline;
 mod machine;
 mod roles;
+
+pub use directives::{standard_directives, standard_spec};
+pub use roles::standard_roles;
 mod table;
 mod text;
 mod transforms;

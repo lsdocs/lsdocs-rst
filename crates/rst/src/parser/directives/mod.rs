@@ -173,55 +173,57 @@ pub(crate) type Run = fn(&mut Machine, &mut Document, &mut Call) -> Result<Vec<N
 /// A directive implementation, standard or registered.
 type RunDyn<'a> = &'a dyn Fn(&mut Machine, &mut Document, &mut Call) -> Result<Vec<Node>, Failure>;
 
+/// Other English names of standard directives, with the canonical name.
+const ALIASES: &[(&str, &str)] = &[
+    ("code-block", "code"),
+    ("sourcecode", "code"),
+    ("rst-class", "class"),
+    ("section-numbering", "sectnum"),
+];
+
 /// The canonical directive for an English directive name.
 fn canonical(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "attention"
-        | "caution"
-        | "danger"
-        | "error"
-        | "hint"
-        | "important"
-        | "note"
-        | "tip"
-        | "warning"
-        | "admonition"
-        | "sidebar"
-        | "topic"
-        | "line-block"
-        | "parsed-literal"
-        | "math"
-        | "rubric"
-        | "epigraph"
-        | "highlights"
-        | "pull-quote"
-        | "compound"
-        | "container"
-        | "table"
-        | "csv-table"
-        | "list-table"
-        | "meta"
-        | "image"
-        | "figure"
-        | "include"
-        | "raw"
-        | "replace"
-        | "unicode"
-        | "date"
-        | "role"
-        | "default-role"
-        | "title"
-        | "contents"
-        | "header"
-        | "footer"
-        | "target-notes"
-        | "restructuredtext-test-directive" => {
-            return standard::NAMES.iter().copied().find(|&n| n == name);
-        }
-        "code" | "code-block" | "sourcecode" => "code",
-        "class" | "rst-class" => "class",
-        "sectnum" | "section-numbering" => "sectnum",
-        _ => return None,
+    ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == name)
+        .map(|(_, to)| *to)
+        .or_else(|| standard::NAMES.iter().copied().find(|&n| n == name))
+}
+
+/// Every directive name the standard set handles, aliases included, in
+/// the order of the standard set (aliases last).
+pub fn standard_directives() -> Vec<&'static str> {
+    standard::NAMES
+        .iter()
+        .copied()
+        .chain(ALIASES.iter().map(|(alias, _)| *alias))
+        .collect()
+}
+
+/// How a standard directive (or alias) takes arguments, options and
+/// content, as a caller would declare it. Options with a value are
+/// [`crate::extension::OptionKind::Text`] unless the value is required.
+pub fn standard_spec(name: &str) -> Option<crate::extension::DirectiveSpec> {
+    use crate::extension::OptionKind;
+    let (spec, _) = registered(canonical(name)?)?;
+    Some(crate::extension::DirectiveSpec {
+        required_arguments: spec.required,
+        optional_arguments: spec.optional,
+        final_argument_whitespace: spec.final_whitespace,
+        options: spec
+            .options
+            .unwrap_or_default()
+            .iter()
+            .map(|(option, kind)| {
+                let kind = match kind {
+                    options::Opt::Flag => OptionKind::Flag,
+                    options::Opt::UnchangedRequired => OptionKind::RequiredText,
+                    _ => OptionKind::Text,
+                };
+                ((*option).to_owned(), kind)
+            })
+            .collect(),
+        has_content: spec.has_content,
     })
 }
 

@@ -74,7 +74,7 @@ fn labels_become_ids_and_references_links() {
 }
 
 #[test]
-fn declared_directives_and_roles_become_custom_nodes() {
+fn declared_directives_and_roles_become_syntax_nodes() {
     let syntax = json!({
         "directives": [
             {"name": "versionadded", "required_arguments": 1, "final_argument_whitespace": true,
@@ -94,24 +94,25 @@ fn declared_directives_and_roles_become_custom_nodes() {
     );
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     let value = serde_json::to_value(&d.children).unwrap();
-    assert_eq!(value[0]["type"], "custom");
-    assert_eq!(value[0]["kind"], "versionadded");
-    assert_eq!(
-        value[0]["attrs"],
-        json!({"argument": "1.2 beta", "options": {"class": "x", "hidden": true}})
-    );
+    assert_eq!(value[0]["type"], "directive");
+    assert_eq!(value[0]["name"], "versionadded");
+    assert_eq!(value[0]["argument"], "1.2 beta");
+    assert_eq!(value[0]["options"], json!({"class": "x", "hidden": true}));
     assert_eq!(value[0]["children"][0]["type"], "paragraph");
     assert_eq!(value[0]["children"][0]["children"][0]["type"], "emphasis");
-    assert_eq!(value[1]["kind"], "centered");
+    assert_eq!(value[1]["name"], "centered");
     assert_eq!(value[1]["children"][0]["kind"], "directive_argument");
     assert_eq!(value[1]["children"][0]["children"][1]["type"], "emphasis");
     assert_eq!(
-        value[2]["attrs"],
-        json!({"argument": "rust", "content": "fn main() {}\n// done"})
+        (&value[2]["argument"], &value[2]["content"]),
+        (&json!("rust"), &json!("fn main() {}\n// done"))
     );
     let role = &value[3]["children"][1];
-    assert_eq!(role["kind"], "role");
-    assert_eq!(role["attrs"], json!({"name": "kbd", "text": "Ctrl+C"}));
+    assert_eq!(role["type"], "role");
+    assert_eq!(
+        (&role["name"], &role["text"]),
+        (&json!("kbd"), &json!("Ctrl+C"))
+    );
     assert_eq!(role["children"][0]["value"], "Ctrl+C");
     // Declarations are checked as docutils checks directives.
     let (_, diagnostics) = with_syntax(".. versionadded::\n   :nope: 1\n", syntax);
@@ -142,12 +143,15 @@ fn declared_domain_patterns_name_the_role_as_written() {
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     let value = serde_json::to_value(&d.children).unwrap();
     let para = &value[0]["children"];
-    assert_eq!(para[0]["kind"], "role");
+    assert_eq!(para[0]["type"], "role");
     assert_eq!(
-        para[0]["attrs"],
-        json!({"name": "py:func", "text": "os.path.join"})
+        (&para[0]["name"], &para[0]["text"]),
+        (&json!("py:func"), &json!("os.path.join"))
     );
-    assert_eq!(para[2]["attrs"], json!({"name": "py:class", "text": "A"}));
+    assert_eq!(
+        (&para[2]["name"], &para[2]["text"]),
+        (&json!("py:class"), &json!("A"))
+    );
 }
 
 #[test]
@@ -233,17 +237,40 @@ fn common_constructs_have_core_kinds() {
 }
 
 #[test]
-fn unknown_directives_become_custom_nodes() {
+fn unknown_directives_become_directive_nodes() {
     let (d, diagnostics) = doc(".. mermaid:: arg\n   :theme: dark\n\n   graph TD; A-->B\n");
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
-    let Node::Custom(c) = &d.children[0] else {
+    let Node::Directive(c) = &d.children[0] else {
         panic!("{d:?}")
     };
-    assert_eq!(c.kind, "mermaid");
-    assert_eq!(
-        json!(c.attrs),
-        json!({"argument": "arg", "options": {"theme": "dark"}, "content": "graph TD; A-->B"})
+    assert_eq!(c.name, "mermaid");
+    assert_eq!(c.argument.as_deref(), Some("arg"));
+    assert_eq!(json!(c.options), json!({"theme": "dark"}));
+    assert_eq!(c.content.as_deref(), Some("graph TD; A-->B"));
+}
+
+#[test]
+fn builtins_list_the_standard_directives() {
+    let b = crate::builtins();
+    let directives: Vec<&str> = b.directives.iter().map(|d| d.name.as_str()).collect();
+    for name in ["note", "code-block", "figure", "include", "table"] {
+        assert!(directives.contains(&name), "{name}: {directives:?}");
+    }
+    let roles: Vec<&str> = b.roles.iter().map(|r| r.name.as_str()).collect();
+    for name in ["sub", "sup", "code"] {
+        assert!(roles.contains(&name), "{name}: {roles:?}");
+    }
+    assert!(
+        !roles.contains(&"target"),
+        "unimplemented roles are not built in"
     );
+    let figure = b.directives.iter().find(|d| d.name == "figure").unwrap();
+    assert_eq!(figure.required_arguments, 1);
+    assert!(figure.options.contains_key("width"), "{figure:?}");
+    // Every built-in name is one the standard set parses.
+    for name in &directives {
+        assert!(lsdocs_rst::standard_spec(name).is_some(), "{name}");
+    }
 }
 
 #[test]

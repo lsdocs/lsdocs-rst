@@ -51,7 +51,7 @@ pub use extension::{
 };
 pub use files::{DirectoryLoader, FileLoader};
 pub use nodes::{AttrValue, Attributes, Descendants, Element, Kind, Node, Span, Text};
-pub use parser::Parser;
+pub use parser::{Parser, standard_directives, standard_roles, standard_spec};
 pub use settings::{Settings, TocBacklinks};
 pub use xml::XmlOptions;
 
