@@ -9,32 +9,55 @@ use crate::nodes::{Element, Kind, Node, Span, Text};
 use crate::util::{restore_backslashes, unescape};
 use std::sync::Arc;
 
+/// Every English role name, with its canonical role.
+const NAMES: &[(&str, &str)] = &[
+    ("abbreviation", "abbreviation"),
+    ("ab", "abbreviation"),
+    ("acronym", "acronym"),
+    ("ac", "acronym"),
+    ("code", "code"),
+    ("emphasis", "emphasis"),
+    ("literal", "literal"),
+    ("math", "math"),
+    ("pep-reference", "pep-reference"),
+    ("pep", "pep-reference"),
+    ("rfc-reference", "rfc-reference"),
+    ("rfc", "rfc-reference"),
+    ("strong", "strong"),
+    ("subscript", "subscript"),
+    ("sub", "subscript"),
+    ("superscript", "superscript"),
+    ("sup", "superscript"),
+    ("title-reference", "title-reference"),
+    ("title", "title-reference"),
+    ("t", "title-reference"),
+    ("raw", "raw"),
+    ("index", "index"),
+    ("i", "index"),
+    ("anonymous-reference", "anonymous-reference"),
+    ("citation-reference", "citation-reference"),
+    ("footnote-reference", "footnote-reference"),
+    ("named-reference", "named-reference"),
+    ("substitution-reference", "substitution-reference"),
+    ("uri-reference", "uri-reference"),
+    ("uri", "uri-reference"),
+    ("url", "uri-reference"),
+    ("target", "target"),
+];
+
 /// The canonical role for an English role name.
 fn canonical(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "abbreviation" | "ab" => "abbreviation",
-        "acronym" | "ac" => "acronym",
-        "code" => "code",
-        "emphasis" => "emphasis",
-        "literal" => "literal",
-        "math" => "math",
-        "pep-reference" | "pep" => "pep-reference",
-        "rfc-reference" | "rfc" => "rfc-reference",
-        "strong" => "strong",
-        "subscript" | "sub" => "subscript",
-        "superscript" | "sup" => "superscript",
-        "title-reference" | "title" | "t" => "title-reference",
-        "raw" => "raw",
-        "index" | "i" => "index",
-        "anonymous-reference" => "anonymous-reference",
-        "citation-reference" => "citation-reference",
-        "footnote-reference" => "footnote-reference",
-        "named-reference" => "named-reference",
-        "substitution-reference" => "substitution-reference",
-        "uri-reference" | "uri" | "url" => "uri-reference",
-        "target" => "target",
-        _ => return None,
-    })
+    NAMES.iter().find(|(n, _)| *n == name).map(|(_, c)| *c)
+}
+
+/// Every role name the standard set handles (aliases included; roles
+/// that exist but are not implemented left out).
+pub fn standard_roles() -> Vec<&'static str> {
+    NAMES
+        .iter()
+        .filter(|(_, c)| !UNIMPLEMENTED.contains(c))
+        .map(|(n, _)| *n)
+        .collect()
 }
 
 /// Canonical roles that exist but are not implemented.

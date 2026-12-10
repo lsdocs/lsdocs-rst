@@ -785,13 +785,12 @@ impl Cx<'_> {
         }
     }
 
-    /// A directive with no implementation: a custom node of its name.
+    /// A directive with no implementation: a `directive` node, for a
+    /// plugin to handle (the host unwraps it otherwise).
     fn directive(&mut self, e: &Element) -> dt::Node {
-        let mut attrs = std::collections::BTreeMap::new();
-        if let Some(argument) = attr(e, "argument") {
-            attrs.insert("argument".into(), json!(argument));
-        }
-        let mut options = serde_json::Map::new();
+        let argument = attr(e, "argument").map(str::to_owned);
+        let mut content = None;
+        let mut options = std::collections::BTreeMap::new();
         for child in e.elements() {
             match child.kind {
                 Kind::FieldList => {
@@ -802,31 +801,35 @@ impl Cx<'_> {
                         }
                     }
                 }
-                Kind::LiteralBlock => {
-                    attrs.insert("content".into(), json!(child.astext()));
-                }
+                Kind::LiteralBlock => content = Some(child.astext()),
                 _ => {}
             }
         }
-        if !options.is_empty() {
-            attrs.insert("options".into(), Value::Object(options));
-        }
-        Custom {
+        dt::Directive {
             span: span(e.span),
-            kind: attr(e, "name").unwrap_or("directive").to_lowercase(),
-            attrs,
+            name: attr(e, "name").unwrap_or("directive").to_lowercase(),
+            argument,
+            options,
+            content,
             children: Vec::new(),
         }
         .into()
     }
 
-    /// A directive a plugin declared: a custom node of its name, with the
-    /// attributes `Declared` made, an inline argument as a first
-    /// `directive_argument` child, and the content parsed.
+    /// A directive a plugin declared: a `directive` node with the parts
+    /// `Declared` parsed, an inline argument as a first
+    /// `custom:directive_argument` child, and the content parsed.
     fn declared(&mut self, e: &Element, depth: u8) -> dt::Node {
-        let attrs = attr(e, "attrs")
+        let mut attrs: serde_json::Map<String, Value> = attr(e, "attrs")
             .and_then(|a| serde_json::from_str(a).ok())
             .unwrap_or_default();
+        let text = |v: Option<Value>| v.and_then(|v| v.as_str().map(str::to_owned));
+        let argument = text(attrs.remove("argument"));
+        let content = text(attrs.remove("content"));
+        let options = match attrs.remove("options") {
+            Some(Value::Object(map)) => map.into_iter().collect(),
+            _ => std::collections::BTreeMap::new(),
+        };
         let mut children = Vec::new();
         for child in &e.children {
             match child {
@@ -845,10 +848,12 @@ impl Cx<'_> {
                 Node::Text(_) => {}
             }
         }
-        Custom {
+        dt::Directive {
             span: span(e.span),
-            kind: attr(e, "name").unwrap_or("directive").to_owned(),
-            attrs,
+            name: attr(e, "name").unwrap_or("directive").to_owned(),
+            argument,
+            options,
+            content,
             children,
         }
         .into()
@@ -956,19 +961,13 @@ impl Cx<'_> {
                 }
                 .into()
             }
-            Kind::Other(kind) if kind == super::ROLE => {
-                let mut attrs = std::collections::BTreeMap::new();
-                for name in ["name", "text"] {
-                    attrs.insert(name.into(), json!(attr(e, name).unwrap_or_default()));
-                }
-                Custom {
-                    span: s,
-                    kind: "role".into(),
-                    attrs,
-                    children: self.inlines(&e.children),
-                }
-                .into()
+            Kind::Other(kind) if kind == super::ROLE => dt::Role {
+                span: s,
+                name: attr(e, "name").unwrap_or_default().to_owned(),
+                text: attr(e, "text").unwrap_or_default().to_owned(),
+                children: self.inlines(&e.children),
             }
+            .into(),
             Kind::FootnoteReference | Kind::CitationReference => FootnoteReference {
                 span: s,
                 label: e.astext(),
