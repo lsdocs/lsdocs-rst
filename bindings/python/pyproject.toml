@@ -22,7 +22,7 @@ classifiers = [
 docutils = ["docutils>=0.21"]
 
 [dependency-groups]
-dev = ["maturin>=1.9,<2", "pytest>=8", "docutils==0.23"]
+dev = ["maturin>=1.9,<2", "pytest>=8", "docutils==0.23.1"]
 
 [tool.maturin]
 # The Rust extension is `lsdocs_rst._native`; the Python API around it
