@@ -9,10 +9,12 @@
 mod config;
 mod fix;
 mod rules;
+mod suppress;
 
 pub use config::Config;
 pub use fix::apply_fixes;
 pub use lsdocs_rst::nodes::Span;
+pub use suppress::Suppressions;
 
 use lsdocs_rst::nodes::Element;
 
@@ -96,6 +98,8 @@ pub fn lint(source: &str, doc: &Element, config: &Config) -> Vec<Finding> {
             f
         }));
     }
+    let suppressions = Suppressions::read(source, doc);
+    findings.retain(|f| suppressions.allows(f.rule, f.span));
     findings.sort_by_key(|f| (f.span.start, f.span.end));
     findings
 }
