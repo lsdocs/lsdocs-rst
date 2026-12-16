@@ -2,6 +2,7 @@
 
 mod blank_lines;
 mod hygiene;
+mod markup;
 
 use crate::{Context, Edit, Finding, Fix, Severity, Span};
 
@@ -40,6 +41,9 @@ pub(crate) static RULES: &[&dyn Rule] = &[
     &blank_lines::AroundBlock,
     &blank_lines::AfterDirectiveHeader,
     &blank_lines::ListInParagraph,
+    &markup::RoleGlued,
+    &markup::DefaultRole,
+    &markup::UnderlineLength,
 ];
 
 /// The lines of `source` with their start offsets, without their line
@@ -75,5 +79,14 @@ pub(crate) fn finding(
             })
             .into_iter()
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_known_rule_is_registered() {
+        let names: Vec<&str> = super::RULES.iter().map(|r| r.name()).collect();
+        assert_eq!(names, super::KNOWN);
     }
 }
