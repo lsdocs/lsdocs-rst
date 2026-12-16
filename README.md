@@ -10,6 +10,7 @@ reStructuredText for lsdocs and beyond:
 |---|---|
 | `crates/rst` | `lsdocs-rst`: a standalone reStructuredText parser, a port of docutils' state machine and transforms (docutils-style tree with spans), with docutils' settings, an XML writer and an optional `serde` feature. Depends on nothing of lsdocs. |
 | `crates/parser-rst` | `lsdocs-parser-rst`: the lsdocs plugin parsing reStructuredText with it, settings from `docutils.conf`. |
+| `crates/rst-linter` | `rst-linter`: a reStructuredText linter (library and command) whose findings carry fixes, configured by `rst-linter.toml`. Depends only on `lsdocs-rst`. |
 | `bindings/python` | `lsdocs-rst` for Python (module `lsdocs_rst`). |
 | `bindings/node` | `@lsdocs/rst` for Node.js. |
 | `bindings/lua` | `lsdocs-rst` for Lua 5.4 and LuaJIT (module `lsdocs_rst`), with mlua. |
@@ -43,6 +44,10 @@ Items marked `[ ]` under TODO are also limitations until done. The
 - In lsdocs, an image's `:scale:` is applied to its `:width:` and
   `:height:`; without either it is dropped, since the image's own size
   is not read (lsdocs-rst#68).
+- rst-linter lints whole documents only: `eval-rst` blocks and other
+  fragments are not linted. The command knows only docutils' standard
+  directives and roles; other directives are reported once per file at
+  info and their content is not checked.
 
 ## TODO
 

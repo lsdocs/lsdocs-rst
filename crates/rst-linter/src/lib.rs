@@ -7,11 +7,13 @@
 //! applies them.
 
 mod config;
+mod discover;
 mod fix;
 mod rules;
 mod suppress;
 
 pub use config::Config;
+pub use discover::{CONFIG_FILE, Discovered, config_for};
 pub use fix::apply_fixes;
 pub use lsdocs_rst::nodes::Span;
 pub use suppress::Suppressions;
