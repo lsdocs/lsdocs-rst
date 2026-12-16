@@ -134,11 +134,13 @@ const PILLOW = "13.0.0"
 
 # Regenerate the expected trees (`.pxml`, `.tpxml`) of the
 # reStructuredText conformance cases in crates/rst/tests/cases, and the
-# inline markup character tables (crates/rst/src/tables.rs), with docutils
-# (needs uv).
+# inline markup character tables (crates/rst/src/tables.rs) and the
+# standard include files (crates/rst/include, crates/rst/src/includes.rs),
+# with docutils (needs uv).
 def "nur gen rst" [] {
     run-cmd uv run --no-project --quiet --with $"docutils==($DOCUTILS)" --with $"pillow==($PILLOW)" python scripts/rst-pseudoxml.py crates/rst/tests/cases
     run-cmd uv run --no-project --quiet --with $"docutils==($DOCUTILS)" python scripts/rst-tables.py crates/rst/src/tables.rs
+    run-cmd uv run --no-project --quiet --with $"docutils==($DOCUTILS)" python scripts/rst-includes.py crates/rst/src/includes.rs crates/rst/include
 }
 
 # Compare lsdocs-rst with docutils on random block-level documents (needs

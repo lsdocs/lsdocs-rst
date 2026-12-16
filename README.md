@@ -47,9 +47,7 @@ Items marked `[ ]` under TODO are also limitations until done. The
 
 - [ ] `include :parser:` is reported as unsupported unless the caller
       takes it (`Parser::foreign_include`, as parser-rst does): there is no
-      Markdown parser here. docutils' standard include files
-      (`<isonum.txt>`, `<s5defs.txt>`, ...) are not bundled (the path goes
-      to the loader as written).
+      Markdown parser here.
 - [ ] `:encoding:` accepts every name Python knows, but only UTF-8
       (`utf-8-sig` too), Latin-1 and ASCII decode; others are an error.
 - [ ] docutils prints `line="True"` for messages it reports with

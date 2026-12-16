@@ -45,6 +45,27 @@ pub(super) fn read_file(
         .map_err(|e| failure(ERROR, format!("Problem with \"{name}\" directive:\n{e}")))
 }
 
+/// Reads the standard include file `standard` (`isonum.txt`, written
+/// `<isonum.txt>`, which `path` is) for directive `name`: docutils'
+/// own, bundled, not read through the loader.
+fn read_standard(name: &str, standard: &str, path: &str, call: &Call) -> Result<String, Failure> {
+    let Some((_, text)) = crate::includes::STANDARD
+        .iter()
+        .find(|(file, _)| *file == standard)
+    else {
+        let error = std::io::Error::from(std::io::ErrorKind::NotFound);
+        return Err(failure(
+            ERROR,
+            format!(
+                "Problems with \"{name}\" directive path:\nInputError: {}.",
+                os_error(&error, path)
+            ),
+        ));
+    };
+    decode(text.as_bytes(), encoding(call))
+        .map_err(|e| failure(ERROR, format!("Problem with \"{name}\" directive:\n{e}")))
+}
+
 /// Reads `url` through the loader: `Err` with the error as Python prints
 /// it (`URLError: ...`) if it cannot be read, else the decoded text or
 /// the decoding error.
@@ -139,8 +160,19 @@ pub(super) fn include(
     let argument: String = split_lines(&call.arguments[0])
         .map(crate::util::strip)
         .collect();
-    let path = resolve(doc, &argument);
-    let text = read_file(doc, &name, &path, call)?;
+    // `<isonum.txt>`: one of docutils' standard include files, bundled.
+    let (path, text) = match argument.strip_prefix('<').and_then(|a| a.strip_suffix('>')) {
+        Some(standard) => {
+            let path = argument.clone();
+            let text = read_standard(&name, standard, &path, call)?;
+            (path, text)
+        }
+        None => {
+            let path = resolve(doc, &argument);
+            let text = read_file(doc, &name, &path, call)?;
+            (path, text)
+        }
+    };
     let text = clip_text(text, &clip, &name)?;
     if call.has("literal") {
         return Ok(vec![literal_block(doc, call, &text, &path, tab_width)]);

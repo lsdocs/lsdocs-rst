@@ -88,7 +88,8 @@ problem in the document; any other exception is thrown by `parse`.
   relative paths below that directory, but absolute paths as they are, and
   it doesn't keep `..` from leaving it; pass a `files` function to
   restrict access. docutils' standard include files (`<isonum.txt>`, ...)
-  are not bundled.
+  are bundled: the loader never sees them, though, as for any include,
+  one must be given (`root` or `files`).
 
 [reStructuredText]: https://docutils.sourceforge.io/rst.html
 [docutils]: https://docutils.sourceforge.io/
