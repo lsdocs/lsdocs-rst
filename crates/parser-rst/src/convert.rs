@@ -720,6 +720,8 @@ impl Cx<'_> {
             span: span(e.span),
             id,
             children,
+            width: attr(e, "width").and_then(|w| length(w, None)),
+            align: align(e),
         }
         .into()
     }
@@ -727,6 +729,11 @@ impl Cx<'_> {
     fn table(&mut self, e: &Element, depth: u8) -> dt::Node {
         let mut rows = Vec::new();
         for tgroup in children_of(e, &Kind::Tgroup) {
+            let stubs: Vec<bool> = children_of(tgroup, &Kind::Colspec)
+                .map(|c| matches!(c.attributes.get("stub"), Some(AttrValue::Bool(true))))
+                .collect();
+            // How many more rows each column is taken by a cell above.
+            let mut taken: Vec<i64> = Vec::new();
             for part in tgroup.elements() {
                 let header = match part.kind {
                     Kind::Thead => true,
@@ -734,22 +741,47 @@ impl Cx<'_> {
                     _ => continue,
                 };
                 for row in children_of(part, &Kind::Row) {
-                    let cells = children_of(row, &Kind::Entry)
-                        .map(|entry| {
-                            // A lone paragraph is the cell's text.
-                            let children = match entry.children.as_slice() {
-                                [Node::Element(p)] if p.kind == Kind::Paragraph => {
-                                    self.inlines(&p.children)
-                                }
-                                nodes => self.blocks(nodes, depth),
-                            };
+                    let mut column = 0;
+                    let mut cells = Vec::new();
+                    for entry in children_of(row, &Kind::Entry) {
+                        while taken.get(column).is_some_and(|&rows| rows > 0) {
+                            column += 1;
+                        }
+                        let more = |name| match entry.attributes.get(name) {
+                            Some(AttrValue::Int(n)) if *n > 0 => *n,
+                            _ => 0,
+                        };
+                        let (morecols, morerows) = (more("morecols"), more("morerows"));
+                        // A lone paragraph is the cell's text.
+                        let children = match entry.children.as_slice() {
+                            [Node::Element(p)] if p.kind == Kind::Paragraph => {
+                                self.inlines(&p.children)
+                            }
+                            nodes => self.blocks(nodes, depth),
+                        };
+                        let span_of = |more: i64| u32::try_from(more + 1).ok().filter(|&n| n > 1);
+                        cells.push(
                             TableCell {
                                 span: span(entry.span),
+                                colspan: span_of(morecols),
+                                rowspan: span_of(morerows),
+                                header: !header && stubs.get(column).copied().unwrap_or(false),
                                 children,
                             }
-                            .into()
-                        })
-                        .collect();
+                            .into(),
+                        );
+                        let end = column + usize::try_from(morecols).unwrap_or(0) + 1;
+                        if taken.len() < end {
+                            taken.resize(end, 0);
+                        }
+                        for rows in &mut taken[column..end] {
+                            *rows = morerows + 1;
+                        }
+                        column = end;
+                    }
+                    for rows in &mut taken {
+                        *rows = (*rows - 1).max(0);
+                    }
                     rows.push(
                         TableRow {
                             span: span(row.span),
@@ -770,7 +802,6 @@ impl Cx<'_> {
         match children_of(e, &Kind::Title).next() {
             Some(title) => Figure {
                 span: span(e.span),
-                id: None,
                 children: vec![
                     table,
                     Caption {
@@ -779,6 +810,7 @@ impl Cx<'_> {
                     }
                     .into(),
                 ],
+                ..Figure::default()
             }
             .into(),
             None => table,
@@ -920,14 +952,50 @@ impl Cx<'_> {
         out
     }
 
+    /// An inline `custom` node of `kind` asking for the HTML element
+    /// `tag`, with the element's classes.
+    fn inline_custom(&mut self, e: &Element, kind: &str, tag: &str) -> dt::Node {
+        let mut attrs = std::collections::BTreeMap::new();
+        attrs.insert("inline".to_owned(), json!(true));
+        attrs.insert("html_tag".to_owned(), json!(tag));
+        let classes = e.attributes.get_list("classes");
+        if !classes.is_empty() {
+            attrs.insert("classes".to_owned(), json!(classes));
+        }
+        Custom {
+            span: span(e.span),
+            kind: kind.to_owned(),
+            attrs,
+            children: self.inlines(&e.children),
+        }
+        .into()
+    }
+
     fn inline(&mut self, e: &Element) -> Vec<dt::Node> {
         let s = span(e.span);
         let node: dt::Node = match &e.kind {
-            Kind::Emphasis | Kind::TitleReference => Emphasis {
+            Kind::Emphasis => Emphasis {
                 span: s,
                 children: self.inlines(&e.children),
             }
             .into(),
+            Kind::Subscript => dt::Subscript {
+                span: s,
+                children: self.inlines(&e.children),
+            }
+            .into(),
+            Kind::Superscript => dt::Superscript {
+                span: s,
+                children: self.inlines(&e.children),
+            }
+            .into(),
+            Kind::Abbreviation => self.inline_custom(e, "abbreviation", "abbr"),
+            Kind::Acronym => self.inline_custom(e, "acronym", "abbr"),
+            Kind::TitleReference => self.inline_custom(e, "title_reference", "cite"),
+            // A role with `:class:`: a span with those classes.
+            Kind::Inline if !e.attributes.get_list("classes").is_empty() => {
+                self.inline_custom(e, "inline", "span")
+            }
             Kind::Strong => Strong {
                 span: s,
                 children: self.inlines(&e.children),
@@ -1041,13 +1109,65 @@ fn line_block<'e>(e: &'e Element, level: usize, out: &mut Vec<(usize, &'e Elemen
 }
 
 fn image(e: &Element) -> dt::Node {
+    let scale = match e.attributes.get("scale") {
+        Some(AttrValue::Int(n)) => Some(*n),
+        _ => None,
+    };
+    let size = |name: &str| attr(e, name).and_then(|v| length(v, scale));
+    let align = attr(e, "align").and_then(|a| match a {
+        "left" => Some(dt::ImageAlign::Left),
+        "center" => Some(dt::ImageAlign::Center),
+        "right" => Some(dt::ImageAlign::Right),
+        "top" => Some(dt::ImageAlign::Top),
+        "middle" => Some(dt::ImageAlign::Middle),
+        "bottom" => Some(dt::ImageAlign::Bottom),
+        _ => None,
+    });
     Image {
         span: span(e.span),
         url: attr(e, "uri").unwrap_or_default().to_owned(),
         alt: attr(e, "alt").unwrap_or_default().to_owned(),
         title: None,
+        width: size("width"),
+        height: size("height"),
+        align,
     }
     .into()
+}
+
+/// A length option's value as CSS: a bare number is pixels, and `scale`
+/// (a percentage) multiplies the number. A scale without a width or
+/// height is lost: that needs the image's own size (lsdocs-rst#68).
+fn length(value: &str, scale: Option<i64>) -> Option<String> {
+    let value = value.trim();
+    let split = value
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(value.len());
+    let (number, unit) = value.split_at(split);
+    let unit = if unit.is_empty() { "px" } else { unit };
+    let Ok(mut n) = number.parse::<f64>() else {
+        return Some(value.to_owned());
+    };
+    if let Some(scale) = scale {
+        n *= scale as f64 / 100.0;
+    }
+    // Whole numbers without a fraction, like docutils' writer.
+    let number = if n.fract() == 0.0 {
+        format!("{n:.0}")
+    } else {
+        format!("{n}")
+    };
+    Some(format!("{number}{unit}"))
+}
+
+/// A figure's or table's `align` attribute.
+fn align(e: &Element) -> Option<dt::Align> {
+    match attr(e, "align")? {
+        "left" => Some(dt::Align::Left),
+        "center" => Some(dt::Align::Center),
+        "right" => Some(dt::Align::Right),
+        _ => None,
+    }
 }
 
 /// `include :parser:` (a `foreign` element): an `include` custom node

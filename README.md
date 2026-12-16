@@ -40,6 +40,9 @@ Items marked `[ ]` under TODO are also limitations until done. The
   about a file clipped with `:start-line:` and friends point at the
   `include` directive. A file included again while being included for the
   same page is reported as a circular inclusion.
+- In lsdocs, an image's `:scale:` is applied to its `:width:` and
+  `:height:`; without either it is dropped, since the image's own size
+  is not read (lsdocs-rst#68).
 
 ## TODO
 
@@ -75,23 +78,11 @@ Items marked `[ ]` under TODO are also limitations until done. The
       `source_url`).
 - [ ] The XML writer doesn't check raw XML for well-formedness (docutils
       warns about invalid raw XML).
-- [ ] Report docutils' `TargetNotes` infinite loop upstream: a paragraph
-      with an embedded-URI reference and its own target, plus
-      `target-notes`.
 
 ### parser-rst
 
 - [ ] Its `docutils.conf` reader's known differences from docutils are
       listed in `crates/parser-rst/README.md`; keep that list current.
-- [ ] Inline semantics are lost: `subscript`, `superscript`,
-      `abbreviation`, `acronym` and `inline` with classes become their
-      text; `title_reference` becomes emphasis. The inline `custom`
-      convention `sphinx-addons` uses (`inline: true`, `html_tag`) would
-      do.
-- [ ] Tables lose cell spans (`morecols`, `morerows`) and stub columns; the
-      doctree's tables have neither.
-- [ ] Images lose `width`, `height`, `scale` and `align`; figures lose
-      `figwidth` and `align`.
 - [ ] Topic and sidebar titles become bold paragraphs; nested line blocks
       are indented with no-break spaces.
 - [ ] Option values of unknown directives are kept as strings.
