@@ -14,7 +14,6 @@ pub use config::Config;
 pub use fix::apply_fixes;
 pub use lsdocs_rst::nodes::Span;
 
-use lsdocs_rst::lines::Line;
 use lsdocs_rst::nodes::Element;
 
 /// How serious a finding is.
@@ -68,15 +67,11 @@ pub struct Finding {
 }
 
 /// What a rule sees.
-// Read by the rules; none is registered until the first rule group.
-#[allow(dead_code)]
 pub(crate) struct Context<'a> {
     /// The document's text.
     pub source: &'a str,
     /// Its parsed tree.
     pub doc: &'a Element,
-    /// Its lines, as the parser splits them.
-    pub lines: Vec<Line>,
     /// The rule's options from the config.
     pub options: &'a toml::Table,
 }
@@ -84,7 +79,6 @@ pub(crate) struct Context<'a> {
 /// Lints a document: `source` is its text, `doc` the tree
 /// [`lsdocs_rst`] parsed from it. Findings come sorted by position.
 pub fn lint(source: &str, doc: &Element, config: &Config) -> Vec<Finding> {
-    let lines = lsdocs_rst::lines::lines(source);
     let mut findings = Vec::new();
     for rule in rules::RULES {
         let name = rule.name();
@@ -94,7 +88,6 @@ pub fn lint(source: &str, doc: &Element, config: &Config) -> Vec<Finding> {
         let cx = Context {
             source,
             doc,
-            lines: lines.clone(),
             options: config.options(name),
         };
         let severity = config.severity(name).unwrap_or(rule.default_severity());

@@ -1,6 +1,8 @@
 //! The rules, one module each group.
 
-use crate::{Context, Finding, Severity};
+mod hygiene;
+
+use crate::{Context, Edit, Finding, Fix, Severity, Span};
 
 /// A lint rule.
 pub(crate) trait Rule: Sync {
@@ -28,4 +30,46 @@ pub(crate) const KNOWN: &[&str] = &[
 ];
 
 /// Every rule, in the order findings of equal position are reported.
-pub(crate) static RULES: &[&dyn Rule] = &[];
+pub(crate) static RULES: &[&dyn Rule] = &[
+    &hygiene::TrailingWhitespace,
+    &hygiene::TabIndent,
+    &hygiene::Crlf,
+    &hygiene::FinalNewline,
+    &hygiene::LineLength,
+];
+
+/// The lines of `source` with their start offsets, without their line
+/// endings (`\n`, and a `\r` before it).
+pub(crate) fn raw_lines(source: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut start = 0;
+    source.split_inclusive('\n').map(move |piece| {
+        let at = start;
+        start += piece.len();
+        let line = piece.strip_suffix('\n').unwrap_or(piece);
+        (at, line.strip_suffix('\r').unwrap_or(line))
+    })
+}
+
+/// A finding at the rule's default severity (`lint` applies the
+/// configured one), with one safe fix if `fix` is given.
+pub(crate) fn finding(
+    rule: &'static str,
+    span: Span,
+    message: String,
+    fix: Option<(&str, Vec<Edit>)>,
+) -> Finding {
+    Finding {
+        rule,
+        severity: Severity::Warning,
+        span,
+        message,
+        fixes: fix
+            .map(|(message, edits)| Fix {
+                message: message.to_owned(),
+                edits,
+                safe: true,
+            })
+            .into_iter()
+            .collect(),
+    }
+}
