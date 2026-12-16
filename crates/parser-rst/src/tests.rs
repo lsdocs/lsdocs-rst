@@ -571,3 +571,196 @@ fn declares_hooks() {
     assert_eq!(caps.defines, Default::default());
     assert_eq!(caps.parse.unwrap().extensions, ["rst"]);
 }
+
+/// Every node of `kind` in `doc`, as JSON without spans.
+fn all_of(doc: &Document, kind: &str) -> Vec<serde_json::Value> {
+    doc.descendants()
+        .filter(|n| n.kind() == kind)
+        .map(|n| {
+            let mut v = serde_json::to_value(n).unwrap();
+            strip_spans(&mut v);
+            v
+        })
+        .collect()
+}
+
+fn strip_spans(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::Object(map) => {
+            map.remove("span");
+            map.values_mut().for_each(strip_spans);
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(strip_spans),
+        _ => {}
+    }
+}
+
+/// A cell's `colspan`, `rowspan`, `header` and text.
+type Shape = (Option<u32>, Option<u32>, bool, String);
+
+/// The span and header fields of each cell, row by row.
+fn cell_shapes(doc: &Document) -> Vec<Vec<Shape>> {
+    doc.descendants()
+        .filter_map(|n| match n {
+            Node::TableRow(r) => Some(
+                r.children
+                    .iter()
+                    .filter_map(|c| match c {
+                        Node::TableCell(c) => {
+                            Some((c.colspan, c.rowspan, c.header, plain_text(&c.children)))
+                        }
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn table_spans() {
+    let (doc, _) = doc("\
++-----+-----+-----+
+| a         | b   |
++-----+-----+     +
+| c   | d   |     |
++-----+-----+-----+
+");
+    assert_eq!(
+        cell_shapes(&doc),
+        [
+            vec![
+                (Some(2), None, false, "a".to_owned()),
+                (None, Some(2), false, "b".to_owned()),
+            ],
+            vec![
+                (None, None, false, "c".to_owned()),
+                (None, None, false, "d".to_owned()),
+            ],
+        ]
+    );
+}
+
+#[test]
+fn stub_columns() {
+    let (doc, _) = doc_with_stub();
+    assert_eq!(
+        cell_shapes(&doc),
+        [
+            vec![
+                (None, None, true, "k".to_owned()),
+                (None, None, false, "v".to_owned()),
+            ],
+            vec![
+                (None, None, true, "m".to_owned()),
+                (None, None, false, "n".to_owned()),
+            ],
+        ]
+    );
+}
+
+fn doc_with_stub() -> (Document, Vec<Diagnostic>) {
+    doc("\
+.. list-table::
+   :stub-columns: 1
+
+   * - k
+     - v
+   * - m
+     - n
+")
+}
+
+#[test]
+fn image_size_and_scale() {
+    let (doc, _) = doc("\
+.. image:: a.png
+   :width: 200
+   :align: left
+
+.. image:: b.png
+   :width: 200px
+   :height: 3em
+   :scale: 50
+
+.. image:: c.png
+   :width: 50%
+   :scale: 50
+
+.. image:: d.png
+   :scale: 50
+
+An |icon| inline.
+
+.. |icon| image:: e.png
+   :align: middle
+");
+    let images = all_of(&doc, "image");
+    assert_eq!(images[0]["width"], json!("200px"));
+    assert_eq!(images[0]["align"], json!("left"));
+    assert_eq!(images[4]["align"], json!("middle"));
+    assert_eq!(images[1]["width"], json!("100px"));
+    assert_eq!(images[1]["height"], json!("1.5em"));
+    assert_eq!(images[2]["width"], json!("25%"));
+    assert_eq!(
+        images[3],
+        json!({"type": "image", "url": "d.png", "alt": ""})
+    );
+}
+
+#[test]
+fn figure_width_and_align() {
+    let (doc, _) = doc("\
+.. figure:: a.png
+   :figwidth: 60%
+   :align: right
+   :width: 100px
+
+   Caption.
+");
+    let figure = &all_of(&doc, "figure")[0];
+    assert_eq!(figure["width"], json!("60%"));
+    assert_eq!(figure["align"], json!("right"));
+    let image = &figure["children"][0];
+    assert_eq!(image["width"], json!("100px"));
+    assert_eq!(image.get("align"), None);
+}
+
+#[test]
+fn inline_semantics() {
+    let (doc, _) = doc("\
+.. role:: red
+   :class: red
+
+H\\ :sub:`2`\\ O, x\\ :sup:`2`, :abbreviation:`HTML`, :acronym:`NASA`,
+:title-reference:`Dune`, `Dune`, :red:`hot`.
+");
+    let para = &all_of(&doc, "paragraph")[0]["children"];
+    let kinds: Vec<_> = para
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["type"] != "text")
+        .cloned()
+        .collect();
+    let inline = |kind: &str, tag: &str, text: &str| {
+        json!({"type": "custom", "kind": kind,
+               "attrs": {"inline": true, "html_tag": tag},
+               "children": [{"type": "text", "value": text}]})
+    };
+    assert_eq!(
+        kinds,
+        [
+            json!({"type": "subscript", "children": [{"type": "text", "value": "2"}]}),
+            json!({"type": "superscript", "children": [{"type": "text", "value": "2"}]}),
+            inline("abbreviation", "abbr", "HTML"),
+            inline("acronym", "abbr", "NASA"),
+            inline("title_reference", "cite", "Dune"),
+            inline("title_reference", "cite", "Dune"),
+            json!({"type": "custom", "kind": "inline",
+                   "attrs": {"inline": true, "html_tag": "span", "classes": ["red"]},
+                   "children": [{"type": "text", "value": "hot"}]}),
+        ]
+    );
+}
