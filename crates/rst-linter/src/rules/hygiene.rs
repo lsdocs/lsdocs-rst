@@ -195,11 +195,11 @@ fn edit(span: Span, text: &str) -> Edit {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     #![allow(clippy::unwrap_used)]
     use crate::{Config, Span, apply_fixes, lint};
 
-    fn check(text: &str, rule: &str) -> (Vec<Span>, String) {
+    pub(crate) fn check(text: &str, rule: &str) -> (Vec<Span>, String) {
         check_with(text, rule, &Config::default())
     }
 
@@ -211,6 +211,11 @@ mod tests {
             .collect();
         let spans = findings.iter().map(|f| f.span).collect();
         (spans, apply_fixes(text, &findings).0)
+    }
+
+    pub(crate) fn fixed(text: &str, rule: &str) -> (usize, String) {
+        let (spans, fixed) = check(text, rule);
+        (spans.len(), fixed)
     }
 
     fn span(start: usize, end: usize) -> Span {

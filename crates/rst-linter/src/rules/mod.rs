@@ -1,5 +1,6 @@
 //! The rules, one module each group.
 
+mod blank_lines;
 mod hygiene;
 
 use crate::{Context, Edit, Finding, Fix, Severity, Span};
@@ -36,6 +37,9 @@ pub(crate) static RULES: &[&dyn Rule] = &[
     &hygiene::Crlf,
     &hygiene::FinalNewline,
     &hygiene::LineLength,
+    &blank_lines::AroundBlock,
+    &blank_lines::AfterDirectiveHeader,
+    &blank_lines::ListInParagraph,
 ];
 
 /// The lines of `source` with their start offsets, without their line
