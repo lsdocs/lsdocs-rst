@@ -78,6 +78,7 @@ impl lsdocs_plugin_sdk::Parser for FakeMd {
                 source: Some(params.source.clone()),
                 span: Some(Span::new(1, 2)),
                 code: None,
+                ..Default::default()
             }],
             dependencies: Vec::new(),
         };

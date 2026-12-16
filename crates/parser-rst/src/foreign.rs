@@ -185,6 +185,7 @@ impl Fill<'_> {
             source: Some(self.params.source.clone()),
             span,
             code: Some("include".into()),
+            ..Default::default()
         });
     }
 }

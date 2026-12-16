@@ -225,6 +225,7 @@ impl Cx<'_> {
             source: Some(msg_source.unwrap_or(self.source).to_owned()),
             span: span(at),
             code: Some("rst".into()),
+            ..Default::default()
         });
     }
 

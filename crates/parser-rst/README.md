@@ -22,6 +22,18 @@ have and which is off in `lsdocs-rst` itself. Turn them off with
 task_lists: no
 ```
 
+## Linting
+
+Each whole `.rst` document is also checked with
+[rst-linter](../rst-linter/README.md), configured by the
+`rst-linter.toml` files from the project root down to the document's
+directory. Its findings are diagnostics with `lint: true`, the rule as
+`code` and their fixes: lsdocs never counts them as build warnings or
+errors. Fragments (`eval-rst` blocks in Markdown) are not linted.
+Problems in a config file are logged as warnings, once a session.
+rstcheck's `ignore-roles` and `ignore-substitutions` comments drop the
+matching parser messages.
+
 ## Known differences from docutils
 
 Keep this list current. Reading `docutils.conf` (`src/conf.rs`):
