@@ -1,0 +1,19 @@
+[package]
+name = "rst-linter"
+description = "A reStructuredText linter whose findings carry fixes."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["restructuredtext", "rst", "lint", "linter"]
+categories = ["development-tools", "text-processing"]
+
+[lints]
+workspace = true
+
+[dependencies]
+globset.workspace = true
+lsdocs-rst.workspace = true
+serde.workspace = true
+toml.workspace = true
