@@ -145,6 +145,7 @@ fn diagnostic(source: &str, f: Finding) -> Diagnostic {
                         text: e.text,
                     })
                     .collect(),
+                safe: fix.safe,
             })
             .collect(),
         lint: true,
