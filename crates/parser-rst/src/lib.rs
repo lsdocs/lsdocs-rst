@@ -160,6 +160,7 @@ impl Parser for Rst {
             // A fragment has no metadata: a leading field list stays.
             settings.docinfo_xform = false;
         }
+        let mut config_problems = Vec::new();
         // Whole documents are linted; fragments (`eval-rst`) are not.
         let lint_config = if params.fragment.is_none() {
             let project = ctx.project();
@@ -178,9 +179,16 @@ impl Parser for Rst {
                     .filter(|p| seen.insert(p.clone()))
                     .collect()
             };
-            for problem in fresh {
-                ctx.warn(&problem).await;
-            }
+            // Lint diagnostics too: a config typo must not fail `-W`.
+            config_problems.extend(fresh.into_iter().map(|message| {
+                lsdocs_plugin_sdk::protocol::Diagnostic {
+                    severity: lsdocs_plugin_sdk::protocol::Severity::Warning,
+                    message,
+                    code: Some("config".into()),
+                    lint: true,
+                    ..Default::default()
+                }
+            }));
             Some(config)
         } else {
             None
@@ -195,6 +203,7 @@ impl Parser for Rst {
             true,
             lint_config.as_ref(),
         );
+        result.diagnostics.extend(config_problems);
         foreign::Fill {
             params: &params,
             ctx,

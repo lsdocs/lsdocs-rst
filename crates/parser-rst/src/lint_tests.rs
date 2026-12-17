@@ -89,6 +89,23 @@ async fn rstcheck_roles_drop_parser_messages() {
     assert!(found.iter().any(|d| d.message.contains("foo")), "{found:?}");
 }
 
+#[tokio::test]
+async fn config_problems_are_lint_diagnostics() {
+    let found = parse(
+        "problems",
+        "Text\n",
+        Some("[rules]\nline-lenght = false\n"),
+        false,
+    )
+    .await;
+    let problem: Vec<_> = found
+        .iter()
+        .filter(|d| d.message.contains("line-lenght"))
+        .collect();
+    assert_eq!(problem.len(), 1, "{found:?}");
+    assert!(problem[0].lint);
+}
+
 #[test]
 fn settings_list_the_linter_configs() {
     let root = std::env::temp_dir().join(format!("lsdocs-rst-lint-files-{}", std::process::id()));
@@ -98,6 +115,10 @@ fn settings_list_the_linter_configs() {
     std::fs::create_dir_all(root.join(".hidden")).unwrap();
     std::fs::write(root.join("docs/api/rst-linter.toml"), "").unwrap();
     std::fs::write(root.join(".hidden/rst-linter.toml"), "").unwrap();
+    std::fs::create_dir_all(root.join("target/doc")).unwrap();
+    std::fs::write(root.join("target/doc/rst-linter.toml"), "").unwrap();
+    std::fs::create_dir_all(root.join("node_modules/x")).unwrap();
+    std::fs::write(root.join("node_modules/x/rst-linter.toml"), "").unwrap();
     let setup = crate::plugin()
         .setup(&InitializeParams {
             config: ConfigInfo {
@@ -126,4 +147,10 @@ fn settings_list_the_linter_configs() {
         "{names:?}"
     );
     assert!(!names.iter().any(|f| f.contains(".hidden")), "{names:?}");
+    assert!(
+        !names
+            .iter()
+            .any(|f| f.contains("target/") || f.contains("node_modules")),
+        "{names:?}"
+    );
 }

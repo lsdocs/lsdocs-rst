@@ -21,7 +21,8 @@ fn project_root(config_dir: &str) -> Option<PathBuf> {
 /// Every `rst-linter.toml` in the project (absolute paths, `/`
 /// separators), and the root's whether or not it exists, so that editing,
 /// adding or removing one changes the settings' cache key. Hidden
-/// directories are skipped.
+/// directories are skipped, as are `target`, `node_modules` and
+/// directories tagged with `CACHEDIR.TAG`.
 pub(crate) fn config_files(config_dir: &str) -> Vec<String> {
     let Some(root) = project_root(config_dir) else {
         return Vec::new();
@@ -34,8 +35,14 @@ pub(crate) fn config_files(config_dir: &str) -> Vec<String> {
         };
         for entry in entries.filter_map(Result::ok) {
             let path = entry.path();
-            let hidden = entry.file_name().to_string_lossy().starts_with('.');
-            if hidden {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            // Hidden directories, build output and dependencies hold no
+            // project configs and can be huge.
+            if name.starts_with('.')
+                || name == "target"
+                || name == "node_modules"
+                || path.join("CACHEDIR.TAG").is_file()
+            {
                 continue;
             }
             if path.is_dir() {

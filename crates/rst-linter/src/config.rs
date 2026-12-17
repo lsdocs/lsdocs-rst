@@ -111,6 +111,12 @@ impl Config {
     }
 }
 
+/// The rules' options: rule, option, and whether a value is valid.
+#[allow(clippy::type_complexity)]
+static OPTIONS: &[(&str, &str, fn(&toml::Value) -> bool)] = &[("line-length", "max", |v| {
+    v.as_integer().is_some_and(|n| n > 0)
+})];
+
 /// A rule's entry: `true`, `false`, or a table with an optional
 /// `severity` and the rule's options.
 fn rule_config(name: &str, value: toml::Value) -> Result<RuleConfig, String> {
@@ -128,6 +134,17 @@ fn rule_config(name: &str, value: toml::Value) -> Result<RuleConfig, String> {
                         .map_err(|_| format!("rule `{name}`: unknown severity"))?,
                 ),
             };
+            for (key, value) in &options {
+                match OPTIONS.iter().find(|(r, k, _)| *r == name && k == key) {
+                    None => return Err(format!("rule `{name}`: unknown option `{key}`")),
+                    Some((_, _, valid)) if !valid(value) => {
+                        return Err(format!(
+                            "rule `{name}`: option `{key}` has the wrong type or value"
+                        ));
+                    }
+                    Some(_) => {}
+                }
+            }
             Ok(RuleConfig {
                 enabled: true,
                 severity,
@@ -167,6 +184,19 @@ mod tests {
         let (_, problems) = Config::from_toml("rulez = 1\n").unwrap();
         assert!(problems.iter().any(|p| p.contains("rulez")), "{problems:?}");
         assert!(Config::from_toml("[rules\n").is_err());
+    }
+
+    #[test]
+    fn unknown_rule_options_are_reported() {
+        let (_, problems) = Config::from_toml("[rules.crlf]\nsevrity = \"hint\"\n").unwrap();
+        assert!(
+            problems.iter().any(|p| p.contains("sevrity")),
+            "{problems:?}"
+        );
+        let (_, problems) = Config::from_toml("[rules.line-length]\nmax = \"20\"\n").unwrap();
+        assert!(problems.iter().any(|p| p.contains("max")), "{problems:?}");
+        let (_, problems) = Config::from_toml("[rules.line-length]\nmax = 100\n").unwrap();
+        assert!(problems.is_empty(), "{problems:?}");
     }
 
     #[test]

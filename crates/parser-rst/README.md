@@ -30,7 +30,8 @@ Each whole `.rst` document is also checked with
 directory. Its findings are diagnostics with `lint: true`, the rule as
 `code` and their fixes: lsdocs never counts them as build warnings or
 errors. Fragments (`eval-rst` blocks in Markdown) are not linted.
-Problems in a config file are logged as warnings, once a session.
+Problems in a config file are lint diagnostics too (code `config`), once a
+session each.
 rstcheck's `ignore-roles` and `ignore-substitutions` comments drop the
 matching parser messages.
 
