@@ -499,6 +499,11 @@ impl Directive for Declared {
         let mut element =
             Element::new(Kind::Other(DIRECTIVE.into())).with_attr("name", d.name.as_str());
         element.span = cx.span();
+        // Also as an attribute of its own, as an unknown directive kept by
+        // the parser has it: rst-linter reads it there.
+        if !argument.is_empty() {
+            element.attributes.set("argument", argument.as_str());
+        }
         match d.content {
             ContentSyntax::Text => {
                 let content = cx.content();

@@ -1,6 +1,6 @@
 //! Blank lines around blocks and after directive headers.
 
-use lsdocs_rst::nodes::{AttrValue, Element, Kind};
+use lsdocs_rst::nodes::{Element, Kind};
 
 use super::{Rule, finding, newline, raw_lines};
 use crate::{Context, Edit, Finding, Severity, Span};
@@ -101,7 +101,7 @@ impl Rule for AroundBlock {
 /// follows its `.. `) takes an argument: then, as in docutils, the lines
 /// right after the header are that argument, not content. A standard
 /// directive says so in its spec; a directive the parser kept (unknown, or
-/// declared by a plugin) by the argument it recorded.
+/// an extension's) by the `argument` attribute of the element it made.
 fn takes_argument(doc: &Element, rest: &str, start: usize, len: usize) -> bool {
     let name = rest.split_once("::").map_or(rest, |(name, _)| name);
     if lsdocs_rst::standard_spec(name)
@@ -110,16 +110,11 @@ fn takes_argument(doc: &Element, rest: &str, start: usize, len: usize) -> bool {
         return true;
     }
     doc.descendants()
-        .filter(|e| e.kind == Kind::Other("directive".into()))
-        .filter(|e| e.span.is_some_and(|s| s.start >= start && s.start < start + len))
-        .any(|e| {
-            e.attributes.get("argument").is_some()
-                || matches!(
-                    e.attributes.get("attrs"),
-                    Some(AttrValue::Str(attrs)) if serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(attrs)
-                        .is_ok_and(|m| m.contains_key("argument"))
-                )
+        .filter(|e| {
+            e.span
+                .is_some_and(|s| s.start >= start && s.start < start + len)
         })
+        .any(|e| e.attributes.get("argument").is_some())
 }
 
 /// `blank-line-after-directive-header`.
