@@ -215,3 +215,18 @@ async fn fragment_skips_final_newline() {
     let found = parse_with("frag-eof", "Text", None, true, origin("page.md", 0, vec![])).await;
     assert!(!found.iter().any(|d| d.lint), "{found:?}");
 }
+
+#[tokio::test]
+async fn fixes_say_whether_they_are_safe() {
+    let found = parse("safe", "Steps:\n- one\n- two\n\nText  \n", None, false).await;
+    let safe = |code: &str| {
+        found
+            .iter()
+            .find(|d| d.code.as_deref() == Some(code))
+            .unwrap()
+            .fixes[0]
+            .safe
+    };
+    assert!(safe("trailing-whitespace"));
+    assert!(!safe("list-in-paragraph"));
+}
