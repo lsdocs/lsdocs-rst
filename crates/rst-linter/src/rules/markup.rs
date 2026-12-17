@@ -54,19 +54,22 @@ impl Rule for RoleGlued {
                 let run = &line[run_start..idx];
                 // `:name:` before the backtick: a role, unless glued.
                 let mut role = run.starts_with(':') && run.len() >= 2;
-                if !run.starts_with(':') {
-                    if let Some(word) = run.split(':').next().filter(|w| !w.is_empty())
-                        && run.len() > word.len() + 1
-                    {
-                        role = true;
-                        let at = start + run_start + word.len();
-                        out.push(finding(
-                            self.name(),
-                            Span { start: at, end: start + idx + 1 },
-                            "a role glued to the word before it isn't a role: put a space before it".into(),
-                            Some(("insert a space", vec![insert(at, " ")])),
-                        ));
-                    }
+                if !run.starts_with(':')
+                    && let Some(word) = run.split(':').next().filter(|w| !w.is_empty())
+                    && run.len() > word.len() + 1
+                {
+                    role = true;
+                    let at = start + run_start + word.len();
+                    out.push(finding(
+                        self.name(),
+                        Span {
+                            start: at,
+                            end: start + idx + 1,
+                        },
+                        "a role glued to the word before it isn't a role: put a space before it"
+                            .into(),
+                        Some(("insert a space", vec![insert(at, " ")])),
+                    ));
                 }
                 if !role {
                     continue;
