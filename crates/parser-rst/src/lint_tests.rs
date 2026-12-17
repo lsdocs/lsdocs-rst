@@ -230,3 +230,52 @@ async fn fixes_say_whether_they_are_safe() {
     assert!(safe("trailing-whitespace"));
     assert!(!safe("list-in-paragraph"));
 }
+
+/// A problem in `rst-linter.toml` is reported with the first document
+/// parsed, and again each time that document is parsed (a rebuild must
+/// not lose it, and its cached result must carry it), but not with others.
+#[tokio::test]
+async fn config_problems_stay_with_their_document() {
+    let root = std::env::temp_dir().join(format!("lsdocs-rst-lint-owner-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join(".config")).unwrap();
+    std::fs::write(root.join("rst-linter.toml"), "nosuchkey = 1\n").unwrap();
+    let params = InitializeParams {
+        config: ConfigInfo {
+            dir: root.join(".config").to_string_lossy().into_owned(),
+            name: "rst".into(),
+        },
+        project: ProjectInfo {
+            root: Some(root.to_string_lossy().into_owned()),
+            source_dir: Some(root.to_string_lossy().into_owned()),
+            ..ProjectInfo::default()
+        },
+        ..Default::default()
+    };
+    let plugin = crate::plugin();
+    let setup = plugin.setup(&params).unwrap();
+    let ctx = lsdocs_plugin_sdk::testing::context(&setup);
+    let rst = crate::Rst::default();
+    let mut config_problems = Vec::new();
+    for source in ["a.rst", "b.rst", "a.rst"] {
+        let result = rst
+            .parse(
+                ParseParams {
+                    source: source.into(),
+                    text: "Text\n".into(),
+                    ..Default::default()
+                },
+                &ctx,
+            )
+            .await
+            .unwrap();
+        let n = result
+            .diagnostics
+            .iter()
+            .filter(|d| d.code.as_deref() == Some("config"))
+            .count();
+        config_problems.push((source, n));
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(config_problems, [("a.rst", 1), ("b.rst", 0), ("a.rst", 1)]);
+}
