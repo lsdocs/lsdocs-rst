@@ -245,7 +245,8 @@ is left for when standalone use is wanted; it is not in phase 1.
 - **The lsdocs host**, during a build, never counts `lint: true`
   diagnostics as warnings or errors, so `-W`/`-E` and the exit code are
   unchanged. How it logs them depends on where output goes:
-  - stdout is a terminal and no `CI` environment variable is set: one
+  - stderr (where diagnostics go) is a terminal and no `CI` environment
+    variable is set: one
     info line summing them up (for example "312 lint findings in 41
     files; `lsdocs lint` lists them"), each finding at debug;
   - otherwise (CI, or output piped or redirected): every finding at
@@ -262,7 +263,8 @@ is left for when standalone use is wanted; it is not in phase 1.
    binary with `--fix`; protocol `fixes`/`lint` fields; parser-rst
    integration; build logging (summary or every finding, as above).
 2. `lsdocs lint`: lint a project, print findings at their severities,
-   `--fix`.
+   `--fix`. Until it exists, the build summary's pointer to it
+   leads nowhere; phase 2 makes it valid.
 3. Language server (lsdocs#16): findings as LSP diagnostics, fixes as
    code actions.
 4. A format command applying every rule's fix to whole files, and

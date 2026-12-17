@@ -113,8 +113,26 @@ fn config_problems_are_reported() {
     fs::write(d.join("rst-linter.toml"), "[rules]\nline-lenght = false\n").unwrap();
     fs::write(d.join("a.rst"), "Text\n").unwrap();
     let (out, code) = run(&d, &["a.rst"]);
-    assert!(out.contains("line-lenght"), "{out}");
+    assert!(
+        out.contains("rst-linter.toml:1:1: warning[config]: unknown rule `line-lenght`"),
+        "{out}"
+    );
     assert_eq!(code, 1);
+}
+
+#[test]
+fn fix_leaves_clean_files_untouched() {
+    let d = dir("clean");
+    let file = d.join("a.rst");
+    fs::write(&file, "Text.\n").unwrap();
+    let mut perms = fs::metadata(&file).unwrap().permissions();
+    perms.set_readonly(true);
+    fs::set_permissions(&file, perms.clone()).unwrap();
+    let (out, code) = run(&d, &["--fix", "a.rst"]);
+    #[allow(clippy::permissions_set_readonly_false)]
+    perms.set_readonly(false);
+    fs::set_permissions(&file, perms).unwrap();
+    assert_eq!(code, 0, "{out}");
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 use lsdocs_rst::nodes::{Element, Kind};
 
-use super::{Rule, finding, raw_lines};
+use super::{Rule, finding, newline, raw_lines};
 use crate::{Context, Edit, Finding, Severity, Span};
 
 /// Elements whose children are blocks separated by blank lines.
@@ -42,7 +42,7 @@ fn blank_before(source: &str, start: usize) -> bool {
 }
 
 /// A finding with a fix inserting a blank line at `at`.
-fn insert_blank(rule: &'static str, at: usize, message: &str) -> Finding {
+fn insert_blank(rule: &'static str, source: &str, at: usize, message: &str) -> Finding {
     finding(
         rule,
         Span { start: at, end: at },
@@ -51,7 +51,7 @@ fn insert_blank(rule: &'static str, at: usize, message: &str) -> Finding {
             "insert a blank line",
             vec![Edit {
                 span: Span { start: at, end: at },
-                text: "\n".into(),
+                text: newline(source).into(),
             }],
         )),
     )
@@ -87,6 +87,7 @@ impl Rule for AroundBlock {
                 }
                 out.push(insert_blank(
                     self.name(),
+                    cx.source,
                     at,
                     "no blank line before this block: put one between blocks",
                 ));
@@ -141,6 +142,7 @@ impl Rule for AfterDirectiveHeader {
             {
                 out.push(insert_blank(
                     self.name(),
+                    cx.source,
                     next_start,
                     "directive content starts right after its header: put a blank line between them",
                 ));
@@ -191,6 +193,7 @@ impl Rule for ListInParagraph {
                 if i > 0 && list_marker(line) {
                     let mut f = insert_blank(
                         self.name(),
+                        cx.source,
                         offset,
                         "this line reads as part of the paragraph: if it starts a list, put a blank line before it",
                     );

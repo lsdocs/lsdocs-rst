@@ -3,7 +3,7 @@
 use lsdocs_rst::lines::TAB_WIDTH;
 use lsdocs_rst::nodes::Kind;
 
-use super::{Rule, finding, raw_lines};
+use super::{Rule, finding, newline, raw_lines};
 use crate::{Context, Edit, Finding, Severity, Span};
 
 /// `trailing-whitespace`.
@@ -96,11 +96,26 @@ impl Rule for Crlf {
                     start: i,
                     end: i + 1,
                 };
+                // A lone CR ends a line too (old Mac endings): keep the break.
+                let lone = cx.source.as_bytes().get(i + 1) != Some(&b'\n');
+                let (message, fix, text) = if lone {
+                    (
+                        "lone carriage return: use LF line endings",
+                        "use an LF line ending",
+                        "\n",
+                    )
+                } else {
+                    (
+                        "carriage return: use LF line endings",
+                        "use an LF line ending",
+                        "",
+                    )
+                };
                 finding(
                     self.name(),
                     span,
-                    "carriage return: use LF line endings".into(),
-                    Some(("use an LF line ending", vec![edit(span, "")])),
+                    message.into(),
+                    Some((fix, vec![edit(span, text)])),
                 )
             })
             .collect()
@@ -127,7 +142,7 @@ impl Rule for FinalNewline {
             self.name(),
             span,
             "no newline at the end of the file: end it with one".into(),
-            Some(("add a final newline", vec![edit(span, "\n")])),
+            Some(("add a final newline", vec![edit(span, newline(cx.source))])),
         )]
     }
 }
@@ -242,6 +257,26 @@ pub(crate) mod tests {
         assert_eq!(
             check("A\r\nB\r\n", "crlf"),
             (vec![span(1, 2), span(4, 5)], "A\nB\n".to_owned())
+        );
+    }
+
+    #[test]
+    fn lone_carriage_return_becomes_a_newline() {
+        assert_eq!(check("A\rB\n", "crlf").1, "A\nB\n");
+    }
+
+    #[test]
+    fn crlf_files_get_crlf_insertions() {
+        assert_eq!(check("A\r\nB", "final-newline").1, "A\r\nB\r\n");
+        let (config, _) = Config::from_toml("[rules]\ncrlf = false\n").unwrap();
+        assert_eq!(
+            check_with(
+                "Title\r\n=====\r\nText.\r\n",
+                "blank-line-around-block",
+                &config
+            )
+            .1,
+            "Title\r\n=====\r\n\r\nText.\r\n"
         );
     }
 

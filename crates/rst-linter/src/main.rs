@@ -129,13 +129,15 @@ fn run(args: &Args) -> Result<Vec<Item>, String> {
             };
             for problem in &found.problems {
                 if reported.insert(problem.clone()) {
+                    // Problems read `<file>: <message>`.
+                    let (file, message) = problem.split_once(": ").unwrap_or(("", problem));
                     items.push(Item {
-                        path: problem.clone(),
-                        line: 0,
-                        column: 0,
+                        path: file.to_owned(),
+                        line: 1,
+                        column: 1,
                         severity: Severity::Warning,
                         rule: "config".into(),
-                        message: String::new(),
+                        message: message.to_owned(),
                         fixes: Vec::new(),
                     });
                 }
@@ -184,7 +186,8 @@ const FIX_PASSES: usize = 5;
 
 fn lint_file(file: &Path, config: &Config, fix: bool) -> Result<Vec<Item>, String> {
     let error = |e: std::io::Error| format!("{}: {e}", file.display());
-    let mut text = std::fs::read_to_string(file).map_err(error)?;
+    let original = std::fs::read_to_string(file).map_err(error)?;
+    let mut text = original.clone();
     let dir = file
         .parent()
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
@@ -201,7 +204,9 @@ fn lint_file(file: &Path, config: &Config, fix: bool) -> Result<Vec<Item>, Strin
             }
             text = next;
         }
-        std::fs::write(file, &text).map_err(error)?;
+        if text != original {
+            std::fs::write(file, &text).map_err(error)?;
+        }
     }
     let (doc, messages) = parser.parse_with_messages(&text);
     let suppressions = Suppressions::read(&text, &doc);
@@ -319,14 +324,10 @@ fn print(items: &[Item], format: Format) {
         Format::Text => {
             for i in items {
                 let sev = severity_name(i.severity);
-                if i.line == 0 {
-                    println!("{}: {sev}[{}]", i.path, i.rule);
-                } else {
-                    println!(
-                        "{}:{}:{}: {sev}[{}]: {}",
-                        i.path, i.line, i.column, i.rule, i.message
-                    );
-                }
+                println!(
+                    "{}:{}:{}: {sev}[{}]: {}",
+                    i.path, i.line, i.column, i.rule, i.message
+                );
             }
         }
         Format::Json => {

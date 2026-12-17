@@ -58,6 +58,16 @@ pub(crate) fn raw_lines(source: &str) -> impl Iterator<Item = (usize, &str)> {
     })
 }
 
+/// The line ending to insert in `source`: CRLF if it uses any, else LF
+/// (the `crlf` rule, when on, then reports and fixes those too).
+pub(crate) fn newline(source: &str) -> &'static str {
+    if source.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    }
+}
+
 /// A finding at the rule's default severity (`lint` applies the
 /// configured one), with one safe fix if `fix` is given.
 pub(crate) fn finding(
