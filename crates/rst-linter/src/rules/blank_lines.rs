@@ -97,6 +97,26 @@ impl Rule for AroundBlock {
     }
 }
 
+/// Whether the directive whose header is the line at `start` (`rest`
+/// follows its `.. `) takes an argument: then, as in docutils, the lines
+/// right after the header are that argument, not content. A standard
+/// directive says so in its spec; a directive the parser kept (unknown, or
+/// an extension's) by the `argument` attribute of the element it made.
+fn takes_argument(doc: &Element, rest: &str, start: usize, len: usize) -> bool {
+    let name = rest.split_once("::").map_or(rest, |(name, _)| name);
+    if lsdocs_rst::standard_spec(name)
+        .is_some_and(|spec| spec.required_arguments + spec.optional_arguments > 0)
+    {
+        return true;
+    }
+    doc.descendants()
+        .filter(|e| {
+            e.span
+                .is_some_and(|s| s.start >= start && s.start < start + len)
+        })
+        .any(|e| e.attributes.get("argument").is_some())
+}
+
 /// `blank-line-after-directive-header`.
 pub(crate) struct AfterDirectiveHeader;
 
@@ -139,6 +159,7 @@ impl Rule for AfterDirectiveHeader {
                 && !next.trim().is_empty()
                 && next_indent > header_indent
                 && !next.trim_start().starts_with(':')
+                && !takes_argument(cx.doc, rest, header_start, header.len())
             {
                 out.push(insert_blank(
                     self.name(),
@@ -258,6 +279,32 @@ mod tests {
             .0,
             0
         );
+    }
+
+    #[test]
+    fn tables_start_at_their_top_border() {
+        let table = "Text.\n\n=====  ======\nInput  Output\n=====  ======\nrst    html\n=====  ======\n\nMore.\n";
+        assert_eq!(fixed(table, "blank-line-around-block").0, 0);
+        let grid = "Text.\n\n+---+\n| a |\n+---+\n\nMore.\n";
+        assert_eq!(fixed(grid, "blank-line-around-block").0, 0);
+    }
+
+    /// Lines right after a header are the directive's argument when it
+    /// takes one (docutils), not content: no blank line belongs there.
+    #[test]
+    fn directive_arguments_on_the_next_lines() {
+        let rule = "blank-line-after-directive-header";
+        assert_eq!(fixed(".. code::\n   python\n\n   print(1)\n", rule).0, 0);
+        let text = ".. index::\n   single: plugins; sphinx-addons\n\nText.\n";
+        let doc = lsdocs_rst::Parser::new()
+            .keep_unknown_directives(true)
+            .parse(text);
+        let found: Vec<_> = crate::lint(text, &doc, &crate::Config::default())
+            .into_iter()
+            .filter(|f| f.rule == rule)
+            .collect();
+        assert!(found.is_empty(), "{found:?}");
+        assert_eq!(fixed(".. note::\n   Body\n", rule).0, 1);
     }
 
     #[test]

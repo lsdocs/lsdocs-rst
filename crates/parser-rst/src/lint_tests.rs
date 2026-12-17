@@ -279,3 +279,58 @@ async fn config_problems_stay_with_their_document() {
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(config_problems, [("a.rst", 1), ("b.rst", 0), ("a.rst", 1)]);
 }
+
+/// A plugin's directive that takes an argument (`index` in sphinx-addons)
+/// has it on the lines after its header: not content needing a blank line.
+#[tokio::test]
+async fn declared_directive_arguments_are_not_content() {
+    let root =
+        std::env::temp_dir().join(format!("lsdocs-rst-lint-declared-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join(".config")).unwrap();
+    let params = InitializeParams {
+        config: ConfigInfo {
+            dir: root.join(".config").to_string_lossy().into_owned(),
+            name: "rst".into(),
+        },
+        project: ProjectInfo {
+            root: Some(root.to_string_lossy().into_owned()),
+            source_dir: Some(root.to_string_lossy().into_owned()),
+            ..ProjectInfo::default()
+        },
+        ..Default::default()
+    };
+    let plugin = crate::plugin();
+    let setup = plugin.setup(&params).unwrap();
+    let ctx = lsdocs_plugin_sdk::testing::context(&setup);
+    let syntax = serde_json::from_value(serde_json::json!({"directives": [
+        {"name": "index", "optional_arguments": 1, "final_argument_whitespace": true,
+         "options": {"name": "value"}, "content": "text"},
+        {"name": "aside", "content": "blocks"},
+    ]}))
+    .unwrap();
+    let text = ".. index::\n   single: plugins; sphinx-addons\n\n.. aside::\n   Body.\n";
+    let result = crate::Rst::default()
+        .parse(
+            ParseParams {
+                source: "a.rst".into(),
+                text: text.into(),
+                syntax,
+                ..Default::default()
+            },
+            &ctx,
+        )
+        .await
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+    let lines: Vec<usize> = result
+        .diagnostics
+        .iter()
+        .filter(|d| d.code.as_deref() == Some("blank-line-after-directive-header"))
+        .filter_map(|d| d.span)
+        .map(|s| text[..s.start as usize].matches('\n').count() + 1)
+        .collect();
+    // `aside` takes no argument: its content right after the header is
+    // still flagged.
+    assert_eq!(lines, [5]);
+}

@@ -762,7 +762,16 @@ impl Machine {
             match parsed {
                 Ok(data) => {
                     let tableline = self.abs_line_number() as isize + 1 - block.len() as isize;
-                    nodes.push(self.build_table(doc, data, tableline, 0, Widths::Default));
+                    let mut table = self.build_table(doc, data, tableline, 0, Widths::Default);
+                    // The whole block, borders included (its cells start
+                    // below the top border).
+                    let last = block.iter().rposition(|l| !l.text().trim().is_empty());
+                    if let (Some(first), Some(last)) =
+                        (block.first(), last.and_then(|i| block.get(i)))
+                    {
+                        table.span = Some(first.line.span.to(last.line.span));
+                    }
+                    nodes.push(table);
                 }
                 Err(e) => {
                     nodes.extend(self.malformed_table(doc, &block, &e.message, e.offset));
