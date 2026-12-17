@@ -119,9 +119,11 @@ pub struct Rst {
     warned: Arc<AtomicBool>,
     /// Files being included through the host (`include :parser:`).
     in_flight: foreign::InFlight,
-    /// Problems in `rst-linter.toml` files already reported (once a
-    /// session each).
-    lint_problems: Arc<Mutex<std::collections::BTreeSet<String>>>,
+    /// Problems in `rst-linter.toml` files, each with the document that
+    /// reports it: the first parsed in the session. That document reports
+    /// it on every parse (so a rebuild or a cached result keeps it); no
+    /// other document repeats it.
+    lint_problems: Arc<Mutex<std::collections::BTreeMap<String, String>>>,
 }
 
 /// The docutils settings and `file_insertion_enabled` from the plugin's
@@ -170,18 +172,23 @@ impl Parser for Rst {
             let file = params.origin.as_ref().map_or(&params.source, |o| &o.source);
             let (config, problems) =
                 lint::config(project.root.as_deref(), project.source_dir.as_deref(), file);
-            let fresh: Vec<String> = {
-                let mut seen = self
+            let mine: Vec<String> = {
+                let mut owners = self
                     .lint_problems
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner);
                 problems
                     .into_iter()
-                    .filter(|p| seen.insert(p.clone()))
+                    .filter(|p| {
+                        owners
+                            .entry(p.clone())
+                            .or_insert_with(|| params.source.clone())
+                            == &params.source
+                    })
                     .collect()
             };
             // Lint diagnostics too: a config typo must not fail `-W`.
-            config_problems.extend(fresh.into_iter().map(|message| {
+            config_problems.extend(mine.into_iter().map(|message| {
                 lsdocs_plugin_sdk::protocol::Diagnostic {
                     severity: lsdocs_plugin_sdk::protocol::Severity::Warning,
                     message,
