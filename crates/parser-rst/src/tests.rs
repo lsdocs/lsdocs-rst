@@ -454,6 +454,7 @@ async fn fragment(
                 origin: Some(Origin {
                     source: "page.md".into(),
                     offset: 100,
+                    ..Default::default()
                 }),
                 ..Default::default()
             },

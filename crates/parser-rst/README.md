@@ -29,7 +29,11 @@ Each whole `.rst` document is also checked with
 `rst-linter.toml` files from the project root down to the document's
 directory. Its findings are diagnostics with `lint: true`, the rule as
 `code` and their fixes: lsdocs never counts them as build warnings or
-errors. Fragments (`eval-rst` blocks in Markdown) are not linted.
+errors. Fragments (`eval-rst` blocks in Markdown, doc comments) are
+linted when they have an `origin`, so findings land in the file the
+text comes from, without the rules about whole files; findings in text
+with a line map (doc comments) carry no fixes yet
+(lsdocs/lsdocs-apidoc#29). Fragments without an origin are not linted.
 Problems in a config file are lint diagnostics too (code `config`), once a
 session each.
 rstcheck's `ignore-roles` and `ignore-substitutions` comments drop the

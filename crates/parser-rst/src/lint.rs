@@ -87,14 +87,19 @@ pub(crate) fn lint(
     text: &str,
     tree: &Element,
     config: &Config,
+    fragment: bool,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     let suppressions = Suppressions::read(text, tree);
     diagnostics.retain(|d| !ignored(&d.message, &suppressions));
     diagnostics.extend(
-        rst_linter::lint(text, tree, config)
-            .into_iter()
-            .map(|f| diagnostic(source, f)),
+        if fragment {
+            rst_linter::lint_fragment(text, tree, config)
+        } else {
+            rst_linter::lint(text, tree, config)
+        }
+        .into_iter()
+        .map(|f| diagnostic(source, f)),
     );
 }
 

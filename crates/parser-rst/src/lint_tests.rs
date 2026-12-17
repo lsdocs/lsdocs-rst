@@ -3,12 +3,24 @@
 
 use lsdocs_plugin_sdk::Parser as _;
 use lsdocs_plugin_sdk::protocol::{
-    ConfigInfo, Diagnostic, Fragment, FragmentContext, InitializeParams, ParseParams, ProjectInfo,
+    ConfigInfo, Diagnostic, Fragment, FragmentContext, InitializeParams, Origin, ParseParams,
+    ProjectInfo,
 };
 
 /// Parses `text` as `a.rst` in a fresh project whose root holds
 /// `rst-linter.toml` with `config` (if given).
 async fn parse(name: &str, text: &str, config: Option<&str>, fragment: bool) -> Vec<Diagnostic> {
+    parse_with(name, text, config, fragment, None).await
+}
+
+/// [`parse`] with an origin for the text.
+async fn parse_with(
+    name: &str,
+    text: &str,
+    config: Option<&str>,
+    fragment: bool,
+    origin: Option<Origin>,
+) -> Vec<Diagnostic> {
     let root = std::env::temp_dir().join(format!("lsdocs-rst-lint-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join(".config")).unwrap();
@@ -38,6 +50,7 @@ async fn parse(name: &str, text: &str, config: Option<&str>, fragment: bool) -> 
                 fragment: fragment.then_some(Fragment {
                     context: FragmentContext::Block,
                 }),
+                origin,
                 ..Default::default()
             },
             &ctx,
@@ -153,4 +166,52 @@ fn settings_list_the_linter_configs() {
             .any(|f| f.contains("target/") || f.contains("node_modules")),
         "{names:?}"
     );
+}
+
+fn origin(source: &str, offset: u32, lines: Vec<u32>) -> Option<Origin> {
+    Some(Origin {
+        source: source.into(),
+        offset,
+        lines,
+    })
+}
+
+#[tokio::test]
+async fn fragment_with_origin_is_linted() {
+    let found = parse_with(
+        "frag-origin",
+        "Text  \n",
+        None,
+        true,
+        origin("page.md", 100, vec![]),
+    )
+    .await;
+    let lint: Vec<_> = found.iter().filter(|d| d.lint).collect();
+    assert_eq!(lint.len(), 1, "{found:?}");
+    assert_eq!(lint[0].code.as_deref(), Some("trailing-whitespace"));
+    assert_eq!(lint[0].source.as_deref(), Some("page.md"));
+    assert_eq!(lint[0].span.map(|s| (s.start, s.end)), Some((104, 106)));
+    assert_eq!(lint[0].fixes[0].edits[0].span.start, 104);
+}
+
+#[tokio::test]
+async fn fragment_with_line_map_has_no_fixes() {
+    let found = parse_with(
+        "frag-lines",
+        "a\n\nText  \n",
+        None,
+        true,
+        origin("m.py", 0, vec![10, 30, 50]),
+    )
+    .await;
+    let lint: Vec<_> = found.iter().filter(|d| d.lint).collect();
+    assert_eq!(lint.len(), 1, "{found:?}");
+    assert_eq!(lint[0].span.map(|s| (s.start, s.end)), Some((54, 56)));
+    assert!(lint[0].fixes.is_empty());
+}
+
+#[tokio::test]
+async fn fragment_skips_final_newline() {
+    let found = parse_with("frag-eof", "Text", None, true, origin("page.md", 0, vec![])).await;
+    assert!(!found.iter().any(|d| d.lint), "{found:?}");
 }

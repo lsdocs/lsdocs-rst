@@ -130,7 +130,8 @@ async fn markdown_files_are_parsed_by_the_host_in_place() {
         seen[0].origin,
         Some(Origin {
             source: "part.md".into(),
-            offset: 0
+            offset: 0,
+            ..Default::default()
         })
     );
 

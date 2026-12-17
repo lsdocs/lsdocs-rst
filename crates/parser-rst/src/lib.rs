@@ -161,14 +161,15 @@ impl Parser for Rst {
             settings.docinfo_xform = false;
         }
         let mut config_problems = Vec::new();
-        // Whole documents are linted; fragments (`eval-rst`) are not.
-        let lint_config = if params.fragment.is_none() {
+        // Whole documents are linted, and fragments whose origin places
+        // their findings (`eval-rst` blocks, doc comments); the config is the
+        // one for the file the text comes from.
+        let fragment = params.fragment.is_some();
+        let lint_config = if !fragment || params.origin.is_some() {
             let project = ctx.project();
-            let (config, problems) = lint::config(
-                project.root.as_deref(),
-                project.source_dir.as_deref(),
-                &params.source,
-            );
+            let file = params.origin.as_ref().map_or(&params.source, |o| &o.source);
+            let (config, problems) =
+                lint::config(project.root.as_deref(), project.source_dir.as_deref(), file);
             let fresh: Vec<String> = {
                 let mut seen = self
                     .lint_problems
@@ -189,7 +190,7 @@ impl Parser for Rst {
                     ..Default::default()
                 }
             }));
-            Some(config)
+            Some((config, fragment))
         } else {
             None
         };
@@ -201,7 +202,7 @@ impl Parser for Rst {
             &params.syntax,
             settings,
             true,
-            lint_config.as_ref(),
+            lint_config.as_ref().map(|(c, f)| (c, *f)),
         );
         result.diagnostics.extend(config_problems);
         foreign::Fill {
@@ -380,7 +381,7 @@ fn parse_configured(
     syntax: &Syntax,
     settings: lsdocs_rst::Settings,
     foreign: bool,
-    lint_config: Option<&rst_linter::Config>,
+    lint_config: Option<(&rst_linter::Config, bool)>,
 ) -> ParseResult {
     let read = Arc::new(Mutex::new(Reads::default()));
     let parser = rst_parser_recording(
@@ -395,8 +396,8 @@ fn parse_configured(
     let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
     let (document, mut diagnostics) =
         convert::convert_with_included(source, text, &tree, &messages, &read.texts);
-    if let Some(config) = lint_config {
-        lint::lint(source, text, &tree, config, &mut diagnostics);
+    if let Some((config, fragment)) = lint_config {
+        lint::lint(source, text, &tree, config, fragment, &mut diagnostics);
     }
     let mut dependencies = read.paths;
     dependencies.sort();

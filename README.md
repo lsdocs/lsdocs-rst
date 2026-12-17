@@ -44,8 +44,9 @@ Items marked `[ ]` under TODO are also limitations until done. The
 - In lsdocs, an image's `:scale:` is applied to its `:width:` and
   `:height:`; without either it is dropped, since the image's own size
   is not read (lsdocs-rst#68).
-- rst-linter lints whole documents only: `eval-rst` blocks and other
-  fragments are not linted. The command knows only docutils' standard
+- rst-linter lints fragments (`eval-rst` blocks, doc comments) only when
+  their origin is known; findings in doc comments carry no fixes yet
+  (lsdocs/lsdocs-apidoc#29). The command knows only docutils' standard
   directives and roles; other directives are reported once per file at
   info and their content is not checked.
 
