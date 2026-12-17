@@ -29,10 +29,10 @@ All are on by default.
 | `line-length` | lines over `max` (79) characters, except lines with no inner whitespace, URLs, literal blocks and targets | none |
 | `blank-line-around-block` | blocks with no blank line between them | insert |
 | `blank-line-after-directive-header` | directive content right after its header | insert |
-| `list-in-paragraph` | a list written straight under a paragraph line | insert |
+| `list-in-paragraph` | a list written straight under a paragraph line | insert a blank line, offered only |
 | `role-glued-to-text` | a role glued to a word, so it isn't one | insert a space |
 | `default-role` | single backticks (a title reference) | double backticks, offered only |
-| `heading-underline-length` | an adornment longer than its title | shorten |
+| `heading-underline-length` | an adornment longer than its title (in display columns) | shorten |
 
 ## Config
 

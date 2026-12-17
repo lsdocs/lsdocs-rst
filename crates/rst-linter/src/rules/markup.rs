@@ -9,7 +9,7 @@ use crate::{Context, Edit, Finding, Fix, Severity, Span};
 /// Spans of the document's literal blocks, where markup isn't markup.
 fn literal_spans(doc: &Element) -> Vec<Span> {
     doc.descendants()
-        .filter(|e| matches!(e.kind, Kind::LiteralBlock | Kind::Comment))
+        .filter(|e| matches!(e.kind, Kind::LiteralBlock | Kind::Comment | Kind::Literal))
         .filter_map(|e| e.span)
         .collect()
 }
@@ -40,13 +40,11 @@ impl Rule for RoleGlued {
         let skip = literal_spans(cx.doc);
         let mut out = Vec::new();
         for (start, line) in raw_lines(cx.source) {
-            if skip
-                .iter()
-                .any(|s| s.start < start + line.len() && start < s.end)
-            {
-                continue;
-            }
             for (idx, _) in line.match_indices(":`") {
+                let pos = start + idx;
+                if skip.iter().any(|s| s.start <= pos && pos < s.end) {
+                    continue;
+                }
                 let run_start = line[..idx]
                     .char_indices()
                     .rev()
@@ -54,10 +52,13 @@ impl Rule for RoleGlued {
                     .last()
                     .map_or(idx, |(i, _)| i);
                 let run = &line[run_start..idx];
+                // `:name:` before the backtick: a role, unless glued.
+                let mut role = run.starts_with(':') && run.len() >= 2;
                 if !run.starts_with(':') {
                     if let Some(word) = run.split(':').next().filter(|w| !w.is_empty())
                         && run.len() > word.len() + 1
                     {
+                        role = true;
                         let at = start + run_start + word.len();
                         out.push(finding(
                             self.name(),
@@ -66,7 +67,8 @@ impl Rule for RoleGlued {
                             Some(("insert a space", vec![insert(at, " ")])),
                         ));
                     }
-                } else if run.len() < 2 {
+                }
+                if !role {
                     continue;
                 }
                 let open = idx + 2;
@@ -175,9 +177,19 @@ impl Rule for UnderlineLength {
             {
                 continue;
             }
-            let width = title.trim_end().chars().count();
+            // Display columns, as the parser measures titles.
+            let width = lsdocs_rst::column_width(title.trim_end());
+            // The line above is an overline only with the underline's
+            // character and a blank line (or the start) before it:
+            // otherwise it is the previous title's underline.
+            let under = lines.get(i + 1).and_then(|&(_, l)| adornment(l));
+            let over = i.checked_sub(1).filter(|&j| {
+                adornment(lines[j].1).is_some_and(|c| Some(c) == under)
+                    && j.checked_sub(1)
+                        .is_none_or(|k| lines[k].1.trim().is_empty())
+            });
             let mut edits = Vec::new();
-            for j in [i.checked_sub(1), Some(i + 1)].into_iter().flatten() {
+            for j in [over, Some(i + 1)].into_iter().flatten() {
                 let Some(&(at, line)) = lines.get(j) else {
                     continue;
                 };
@@ -244,6 +256,35 @@ mod tests {
         assert_eq!(fix.edits[0].text, "``x``");
         assert_eq!(apply_fixes(text, &findings), (text.to_owned(), 0));
         assert_eq!(fixed("Use :code:`x` here.\n", "default-role").0, 0);
+    }
+
+    #[test]
+    fn wide_titles_are_measured_in_columns() {
+        assert_eq!(
+            fixed(
+                "\u{65e5}\u{672c}\u{8a9e}\n======\n",
+                "heading-underline-length"
+            )
+            .0,
+            0
+        );
+    }
+
+    #[test]
+    fn previous_underline_is_not_an_overline() {
+        assert_eq!(
+            fixed(
+                "Section\n=======\nSub\n---------\n",
+                "heading-underline-length"
+            ),
+            (1, "Section\n=======\nSub\n---\n".to_owned())
+        );
+    }
+
+    #[test]
+    fn no_role_fixes_in_literals_or_non_roles() {
+        assert_eq!(fixed("Use ``a:`b`c`` here.\n", "role-glued-to-text").0, 0);
+        assert_eq!(fixed("ratio 1:`x`y\n", "role-glued-to-text").0, 0);
     }
 
     #[test]

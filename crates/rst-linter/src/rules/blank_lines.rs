@@ -107,10 +107,23 @@ impl Rule for AfterDirectiveHeader {
         Severity::Warning
     }
     fn check(&self, cx: &Context<'_>) -> Vec<Finding> {
+        // Directive-like lines in literal blocks and comments are text.
+        let skip: Vec<Span> = cx
+            .doc
+            .descendants()
+            .filter(|e| matches!(e.kind, Kind::LiteralBlock | Kind::Comment))
+            .filter_map(|e| e.span)
+            .collect();
         let lines: Vec<(usize, &str)> = raw_lines(cx.source).collect();
         let mut out = Vec::new();
         for pair in lines.windows(2) {
-            let (_, header) = pair[0];
+            let (header_start, header) = pair[0];
+            if skip
+                .iter()
+                .any(|s| s.start < header_start + header.len() && header_start < s.end)
+            {
+                continue;
+            }
             let (next_start, next) = pair[1];
             let Some(rest) = header.trim_start().strip_prefix(".. ") else {
                 continue;
@@ -176,11 +189,16 @@ impl Rule for ListInParagraph {
             let mut offset = span.start;
             for (i, line) in text.split_inclusive('\n').enumerate() {
                 if i > 0 && list_marker(line) {
-                    out.push(insert_blank(
+                    let mut f = insert_blank(
                         self.name(),
                         offset,
                         "this line reads as part of the paragraph: if it starts a list, put a blank line before it",
-                    ));
+                    );
+                    // Offered only: the line may be prose that starts with a dash.
+                    for fix in &mut f.fixes {
+                        fix.safe = false;
+                    }
+                    out.push(f);
                     break;
                 }
                 offset += line.len();
@@ -240,10 +258,23 @@ mod tests {
     }
 
     #[test]
+    fn literal_blocks_keep_their_lines() {
+        assert_eq!(
+            fixed(
+                "Example::\n\n   .. note::\n      Body\n",
+                "blank-line-after-directive-header"
+            )
+            .0,
+            0
+        );
+    }
+
+    #[test]
     fn list_in_paragraph() {
+        // Offered only: the line may be prose.
         assert_eq!(
             fixed("Steps:\n- one\n- two\n", "list-in-paragraph"),
-            (1, "Steps:\n\n- one\n- two\n".to_owned())
+            (1, "Steps:\n- one\n- two\n".to_owned())
         );
         assert_eq!(fixed("Steps:\n\n- one\n", "list-in-paragraph").0, 0);
         assert_eq!(

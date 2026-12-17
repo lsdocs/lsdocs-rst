@@ -54,6 +54,7 @@ pub use files::{DirectoryLoader, FileLoader};
 pub use nodes::{AttrValue, Attributes, Descendants, Element, Kind, Node, Span, Text};
 pub use parser::{Parser, standard_directives, standard_roles, standard_spec};
 pub use settings::{Settings, TocBacklinks};
+pub use util::column_width;
 pub use xml::XmlOptions;
 
 /// `name` as docutils makes ids of names (`docutils.nodes.make_id`):

@@ -322,7 +322,7 @@ fn translate_id_char(c: char) -> char {
 /// The display width of `text` in columns: East Asian wide and full-width
 /// characters count two, combining characters none (docutils'
 /// `column_width`).
-pub(crate) fn column_width(text: &str) -> usize {
+pub fn column_width(text: &str) -> usize {
     text.chars()
         .map(|c| {
             if is_combining(c) {
