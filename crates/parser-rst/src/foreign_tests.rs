@@ -78,6 +78,7 @@ impl lsdocs_plugin_sdk::Parser for FakeMd {
                 source: Some(params.source.clone()),
                 span: Some(Span::new(1, 2)),
                 code: None,
+                ..Default::default()
             }],
             dependencies: Vec::new(),
         };
@@ -129,7 +130,8 @@ async fn markdown_files_are_parsed_by_the_host_in_place() {
         seen[0].origin,
         Some(Origin {
             source: "part.md".into(),
-            offset: 0
+            offset: 0,
+            ..Default::default()
         })
     );
 

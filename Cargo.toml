@@ -16,6 +16,7 @@ repository = "https://github.com/lsdocs/lsdocs-rst"
 [workspace.dependencies]
 lsdocs-plugin-sdk = { git = "https://github.com/lsdocs/lsdocs-plugin-sdk", branch = "main", version = "0.1.0" }
 lsdocs-rst = { path = "crates/rst", version = "0.1.0" }
+rst-linter = { path = "crates/rst-linter", version = "0.1.0" }
 
 # The Lua version (lua54, luajit) and module/vendored are chosen by
 # bindings/lua's features.
@@ -29,6 +30,9 @@ pyo3 = { version = "0.30.1", features = ["generate-import-lib"] }
 pythonize = "0.30.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+toml = "1.2.1"
+globset = "0.4.19"
+clap = { version = "4.6.7", features = ["derive"] }
 tokio = { version = "1.54.1", default-features = false }
 unicode-normalization = "0.1.26"
 

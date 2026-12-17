@@ -147,6 +147,7 @@ impl Fill<'_> {
             origin: (!clipped).then(|| Origin {
                 source: file.clone(),
                 offset: 0,
+                ..Default::default()
             }),
             ..HostParseParams::default()
         };
@@ -185,6 +186,7 @@ impl Fill<'_> {
             source: Some(self.params.source.clone()),
             span,
             code: Some("include".into()),
+            ..Default::default()
         });
     }
 }

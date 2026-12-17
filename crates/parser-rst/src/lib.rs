@@ -59,6 +59,9 @@ mod convert;
 mod foreign;
 #[cfg(test)]
 mod foreign_tests;
+mod lint;
+#[cfg(test)]
+mod lint_tests;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -103,7 +106,9 @@ fn load(config: &ConfigInfo) -> Result<config::Loaded, String> {
             "file_insertion_enabled": parsed.file_insertion_enabled,
             "warnings": parsed.warnings,
         }),
-        files: vec![relative],
+        files: std::iter::once(relative)
+            .chain(lint::config_files(&config.dir))
+            .collect(),
     })
 }
 
@@ -114,6 +119,9 @@ pub struct Rst {
     warned: Arc<AtomicBool>,
     /// Files being included through the host (`include :parser:`).
     in_flight: foreign::InFlight,
+    /// Problems in `rst-linter.toml` files already reported (once a
+    /// session each).
+    lint_problems: Arc<Mutex<std::collections::BTreeSet<String>>>,
 }
 
 /// The docutils settings and `file_insertion_enabled` from the plugin's
@@ -152,6 +160,40 @@ impl Parser for Rst {
             // A fragment has no metadata: a leading field list stays.
             settings.docinfo_xform = false;
         }
+        let mut config_problems = Vec::new();
+        // Whole documents are linted, and fragments whose origin places
+        // their findings (`eval-rst` blocks, doc comments); the config is the
+        // one for the file the text comes from.
+        let fragment = params.fragment.is_some();
+        let lint_config = if !fragment || params.origin.is_some() {
+            let project = ctx.project();
+            let file = params.origin.as_ref().map_or(&params.source, |o| &o.source);
+            let (config, problems) =
+                lint::config(project.root.as_deref(), project.source_dir.as_deref(), file);
+            let fresh: Vec<String> = {
+                let mut seen = self
+                    .lint_problems
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                problems
+                    .into_iter()
+                    .filter(|p| seen.insert(p.clone()))
+                    .collect()
+            };
+            // Lint diagnostics too: a config typo must not fail `-W`.
+            config_problems.extend(fresh.into_iter().map(|message| {
+                lsdocs_plugin_sdk::protocol::Diagnostic {
+                    severity: lsdocs_plugin_sdk::protocol::Severity::Warning,
+                    message,
+                    code: Some("config".into()),
+                    lint: true,
+                    ..Default::default()
+                }
+            }));
+            Some((config, fragment))
+        } else {
+            None
+        };
         let source_dir = ctx.project().source_dir.clone().filter(|_| files);
         let mut result = parse_configured(
             &params.source,
@@ -160,7 +202,9 @@ impl Parser for Rst {
             &params.syntax,
             settings,
             true,
+            lint_config.as_ref().map(|(c, f)| (c, *f)),
         );
+        result.diagnostics.extend(config_problems);
         foreign::Fill {
             params: &params,
             ctx,
@@ -318,7 +362,15 @@ pub fn parse_with_dependencies(
     source_dir: Option<&str>,
     syntax: &Syntax,
 ) -> ParseResult {
-    parse_configured(source, text, source_dir, syntax, conf::defaults(), false)
+    parse_configured(
+        source,
+        text,
+        source_dir,
+        syntax,
+        conf::defaults(),
+        false,
+        None,
+    )
 }
 
 /// [`parse_with_dependencies`] with docutils settings.
@@ -329,6 +381,7 @@ fn parse_configured(
     syntax: &Syntax,
     settings: lsdocs_rst::Settings,
     foreign: bool,
+    lint_config: Option<(&rst_linter::Config, bool)>,
 ) -> ParseResult {
     let read = Arc::new(Mutex::new(Reads::default()));
     let parser = rst_parser_recording(
@@ -341,8 +394,11 @@ fn parse_configured(
     );
     let (tree, messages) = parser.parse_with_messages(text);
     let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
-    let (document, diagnostics) =
+    let (document, mut diagnostics) =
         convert::convert_with_included(source, text, &tree, &messages, &read.texts);
+    if let Some((config, fragment)) = lint_config {
+        lint::lint(source, text, &tree, config, fragment, &mut diagnostics);
+    }
     let mut dependencies = read.paths;
     dependencies.sort();
     dependencies.dedup();
@@ -366,7 +422,15 @@ pub fn parse(
     lsdocs_plugin_sdk::doctree::Document,
     Vec<lsdocs_plugin_sdk::protocol::Diagnostic>,
 ) {
-    let result = parse_configured(source, text, source_dir, syntax, conf::defaults(), false);
+    let result = parse_configured(
+        source,
+        text,
+        source_dir,
+        syntax,
+        conf::defaults(),
+        false,
+        None,
+    );
     (result.document, result.diagnostics)
 }
 
