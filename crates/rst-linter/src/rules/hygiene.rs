@@ -82,6 +82,9 @@ impl Rule for TabIndent {
 pub(crate) struct Crlf;
 
 impl Rule for Crlf {
+    fn whole_file(&self) -> bool {
+        true
+    }
     fn name(&self) -> &'static str {
         "crlf"
     }
@@ -126,6 +129,9 @@ impl Rule for Crlf {
 pub(crate) struct FinalNewline;
 
 impl Rule for FinalNewline {
+    fn whole_file(&self) -> bool {
+        true
+    }
     fn name(&self) -> &'static str {
         "final-newline"
     }
@@ -154,6 +160,9 @@ pub(crate) struct LineLength;
 const MAX_LINE: usize = 79;
 
 impl Rule for LineLength {
+    fn whole_file(&self) -> bool {
+        true
+    }
     fn name(&self) -> &'static str {
         "line-length"
     }

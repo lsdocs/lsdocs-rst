@@ -18,7 +18,9 @@ error. `--fix` applies the safe fixes and reports what remains.
 
 ## Rules
 
-All are on by default.
+All are on by default. In fragments (`lint_fragment`: doc comments, embedded
+blocks) the rules about whole files, `crlf`, `final-newline` and
+`line-length`, are skipped.
 
 | Rule | Finds | Fix |
 |------|-------|-----|

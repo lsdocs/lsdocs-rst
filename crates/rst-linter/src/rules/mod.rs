@@ -14,6 +14,10 @@ pub(crate) trait Rule: Sync {
     fn default_severity(&self) -> Severity;
     /// The rule's findings in a document.
     fn check(&self, cx: &Context<'_>) -> Vec<Finding>;
+    /// Whether the rule is about a whole file, so it skips fragments.
+    fn whole_file(&self) -> bool {
+        false
+    }
 }
 
 /// Every rule code, implemented or not yet.

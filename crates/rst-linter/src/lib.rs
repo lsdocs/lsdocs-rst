@@ -83,10 +83,21 @@ pub(crate) struct Context<'a> {
 /// Lints a document: `source` is its text, `doc` the tree
 /// [`lsdocs_rst`] parsed from it. Findings come sorted by position.
 pub fn lint(source: &str, doc: &Element, config: &Config) -> Vec<Finding> {
+    run(source, doc, config, false)
+}
+
+/// Lints a fragment, such as a doc comment or an embedded block, the way
+/// [`lint`] lints a document, without the rules about whole files
+/// (`crlf`, `final-newline`, `line-length`).
+pub fn lint_fragment(source: &str, doc: &Element, config: &Config) -> Vec<Finding> {
+    run(source, doc, config, true)
+}
+
+fn run(source: &str, doc: &Element, config: &Config, fragment: bool) -> Vec<Finding> {
     let mut findings = Vec::new();
     for rule in rules::RULES {
         let name = rule.name();
-        if !config.enabled(name) {
+        if !config.enabled(name) || (fragment && rule.whole_file()) {
             continue;
         }
         let cx = Context {
@@ -104,4 +115,27 @@ pub fn lint(source: &str, doc: &Element, config: &Config) -> Vec<Finding> {
     findings.retain(|f| suppressions.allows(f.rule, f.span));
     findings.sort_by_key(|f| (f.span.start, f.span.end));
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fragments_skip_whole_file_rules() {
+        let text = "x  \r\nmore";
+        let doc = lsdocs_rst::parse(text);
+        let rules: Vec<_> = lint_fragment(text, &doc, &Config::default())
+            .into_iter()
+            .map(|f| f.rule)
+            .collect();
+        assert_eq!(rules, ["trailing-whitespace"]);
+        let long = format!("{}\n", "word ".repeat(20));
+        let doc = lsdocs_rst::parse(&long);
+        assert!(
+            lint_fragment(&long, &doc, &Config::default())
+                .iter()
+                .all(|f| f.rule != "line-length")
+        );
+    }
 }
