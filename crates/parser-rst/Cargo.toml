@@ -6,6 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+# The wheel's pyproject.toml (PyPI's lsdocs-parser-rst) stays out of the crate.
+exclude = ["pyproject.toml"]
 
 [lints]
 workspace = true
@@ -17,4 +19,18 @@ rst-linter.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
+
+# `cargo binstall lsdocs-parser-rst` installs the `lsdocs-parser-rst`
+# executable from the `lsdocs-parser-rst/v<version>` release (tag.yml).
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/{ name }/v{ version }/{ name }-{ target }{ archive-suffix }"
+pkg-fmt = "tgz"
+bin-dir = "{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-fmt = "zip"

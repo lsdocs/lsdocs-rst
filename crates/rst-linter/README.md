@@ -16,6 +16,11 @@ messages print under `parser`. The exit code is 1 when anything at
 `--level` (default `warning`) or above is reported, 2 on a config or I/O
 error. `--fix` applies the safe fixes and reports what remains.
 
+The same command runs as parser-rst's plugin command, with the same
+arguments: `lsdocs rst-linter ...` in an lsdocs project, or
+`lsdocs-parser-rst rst-linter ...` (see
+[lsdocs-parser-rst](../parser-rst/README.md)).
+
 ## Rules
 
 All are on by default. In fragments (`lint_fragment`: doc comments, embedded

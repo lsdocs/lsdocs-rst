@@ -4,6 +4,26 @@ The lsdocs plugin parsing reStructuredText, on `lsdocs-rst` (a port of
 docutils' parser and transforms). What it does and its settings are in
 the lsdocs documentation (https://lsdocs.github.io, "parser-rst").
 
+## The executable
+
+lsdocs has the plugin built in. The `lsdocs-parser-rst` executable is the
+same plugin on its own, for a version other than the one built into
+lsdocs: install it with `cargo binstall lsdocs-parser-rst`,
+`pip install lsdocs-parser-rst` or `npm install -g @lsdocs/parser-rst`,
+then use it in place of the built-in with
+
+```toml
+[[plugins]]
+name = "rst"
+command = ["lsdocs-parser-rst", "run-plugin"]
+```
+
+It offers one command, `rst-linter`, which runs
+[rst-linter](../rst-linter/README.md) with the arguments after it:
+`lsdocs rst-linter docs/ --fix` in an lsdocs project, or
+`lsdocs-parser-rst rst-linter docs/ --fix` anywhere. `--version` prints
+the plugin's version and protocol version.
+
 ## Settings
 
 It reads docutils' own configuration file,

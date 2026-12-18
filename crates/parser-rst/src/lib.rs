@@ -89,6 +89,11 @@ pub fn plugin() -> Plugin {
         .settings(load)
         .parser(Rst::default())
         .cacheable()
+        .command(
+            "rst-linter",
+            "Lint reStructuredText files",
+            rst_linter_command,
+        )
 }
 
 /// Reads `.config/lsdocs/<name>/docutils.conf` (missing: docutils'
@@ -553,3 +558,10 @@ impl Role for DeclaredRole {
 
 #[cfg(test)]
 mod tests;
+
+/// The `rst-linter` command: what the `rst-linter` binary runs, with the
+/// findings on stdout.
+fn rst_linter_command(args: Vec<String>, cwd: std::path::PathBuf, _ctx: &Context) -> i32 {
+    let args = args.into_iter().map(Into::into).collect();
+    rst_linter::cli::run(args, &cwd, &mut std::io::stdout().lock())
+}

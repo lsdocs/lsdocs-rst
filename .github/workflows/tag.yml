@@ -11,7 +11,11 @@
 # LUAROCKS_API_KEY; luarocks.org has no trusted publishing), the build
 # backend first when its version is new. The rockspec installs the
 # release's module for the user's Lua and platform (lsdocs/.github's
-# luarocks-build-lsdocs-prebuilt), or builds from source with cargo.
+# luarocks-build-lsdocs-prebuilt), or builds from source with cargo. A
+# `lsdocs-parser-rst/v*` tag builds the `lsdocs-parser-rst` executable:
+# its archives, attached to the release for cargo-binstall (see
+# crates/parser-rst/Cargo.toml), its wheels (PyPI, `lsdocs-parser-rst`)
+# and its npm packages (`@lsdocs/parser-rst` and one per platform).
 name: Tag
 
 on:
@@ -28,13 +32,46 @@ jobs:
     steps:
       - uses: lsdocs/.github/.github/create-release@main
 
+  # The executable's archives (`lsdocs-parser-rst-<target>.tgz`/`.zip`).
+  exe:
+    if: startsWith(github.ref_name, 'lsdocs-parser-rst/v')
+    uses: lsdocs/.github/.github/workflows/build-bin.yml@main
+    permissions:
+      contents: read
+    with:
+      package: lsdocs-parser-rst
+
+  upload-exe:
+    needs: [release, exe]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bin-*
+          path: dist
+          merge-multiple: true
+      # --clobber: safe to re-run.
+      - name: Attach the archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  # The Python package's wheels, or the executable's (`bindings: bin`).
   wheels:
-    if: startsWith(github.ref_name, 'lsdocs-rst-python/v')
+    if: >-
+      startsWith(github.ref_name, 'lsdocs-rst-python/v')
+      || startsWith(github.ref_name, 'lsdocs-parser-rst/v')
     uses: lsdocs/.github/.github/workflows/build-wheels.yml@main
     permissions:
       contents: read
     with:
-      working-directory: bindings/python
+      working-directory: >-
+        ${{ startsWith(github.ref_name, 'lsdocs-parser-rst/v')
+        && 'crates/parser-rst' || 'bindings/python' }}
+      bindings: ${{ startsWith(github.ref_name, 'lsdocs-parser-rst/v') && 'bin' || 'pyo3' }}
 
   publish-pypi:
     needs: [release, wheels]
@@ -59,19 +96,31 @@ jobs:
         with:
           skip-existing: true
 
+  # The npm packages' version, and the main package's file (published
+  # last): the napi binding's or the executable's.
   node-version:
-    if: startsWith(github.ref_name, 'lsdocs-rst-node/v')
+    if: >-
+      startsWith(github.ref_name, 'lsdocs-rst-node/v')
+      || startsWith(github.ref_name, 'lsdocs-parser-rst/v')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      main: ${{ steps.version.outputs.main }}
     steps:
       - id: version
         env:
           TAG: ${{ github.ref_name }}
-        run: echo "version=${TAG##*/v}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=${TAG##*/v}" >> "$GITHUB_OUTPUT"
+          case "$TAG" in
+            lsdocs-parser-rst/*) main=lsdocs-parser-rst ;;
+            *) main=lsdocs-rst ;;
+          esac
+          echo "main=$main-${TAG##*/v}.tgz" >> "$GITHUB_OUTPUT"
 
   npm:
     needs: node-version
+    if: startsWith(github.ref_name, 'lsdocs-rst-node/v')
     uses: lsdocs/.github/.github/workflows/build-npm.yml@main
     permissions:
       contents: read
@@ -79,8 +128,22 @@ jobs:
       working-directory: bindings/node
       version: ${{ needs.node-version.outputs.version }}
 
+  npm-exe:
+    needs: [node-version, exe]
+    uses: lsdocs/.github/.github/workflows/build-npm-bin.yml@main
+    permissions:
+      contents: read
+    with:
+      binary: lsdocs-parser-rst
+      npm-name: "@lsdocs/parser-rst"
+      version: ${{ needs.node-version.outputs.version }}
+
   publish-npm:
-    needs: [release, node-version, npm]
+    needs: [release, node-version, npm, npm-exe]
+    # One of npm and npm-exe runs, by tag.
+    if: >-
+      !cancelled() && needs.release.result == 'success'
+      && (needs.npm.result == 'success' || needs.npm-exe.result == 'success')
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -106,7 +169,7 @@ jobs:
       - name: Publish, platform packages first
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          MAIN: packages/lsdocs-rst-${{ needs.node-version.outputs.version }}.tgz
+          MAIN: packages/${{ needs.node-version.outputs.main }}
         run: |
           if [ -n "$NPM_TOKEN" ]; then
             npm config set "//registry.npmjs.org/:_authToken" "$NPM_TOKEN"
