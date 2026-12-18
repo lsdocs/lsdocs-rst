@@ -121,6 +121,7 @@ jobs:
       contents: read
     with:
       package: lsdocs-parser-rst
+      artifact-prefix: lsdocs-parser-rst-
 
   exe-wheels:
     if: >-
@@ -133,6 +134,7 @@ jobs:
     with:
       working-directory: crates/parser-rst
       bindings: bin
+      artifact-prefix: lsdocs-parser-rst-
 
   # The version the executable's npm packages get: lsdocs-parser-rst's.
   exe-version:
@@ -165,3 +167,5 @@ jobs:
       binary: lsdocs-parser-rst
       npm-name: "@lsdocs/parser-rst"
       version: ${{ needs.exe-version.outputs.version }}
+      artifacts: lsdocs-parser-rst-bin-*
+      artifact-name: npm-packages-exe

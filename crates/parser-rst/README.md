@@ -19,7 +19,7 @@ command = ["lsdocs-parser-rst", "run-plugin"]
 ```
 
 It offers one command, `rst-linter`, which runs
-[rst-linter](../rst-linter/README.md) with the arguments after it:
+[rst-linter](https://github.com/lsdocs/lsdocs-rst/tree/main/crates/rst-linter) with the arguments after it:
 `lsdocs rst-linter docs/ --fix` in an lsdocs project, or
 `lsdocs-parser-rst rst-linter docs/ --fix` anywhere. `--version` prints
 the plugin's version and protocol version.
@@ -45,7 +45,7 @@ task_lists: no
 ## Linting
 
 Each whole `.rst` document is also checked with
-[rst-linter](../rst-linter/README.md), configured by the
+[rst-linter](https://github.com/lsdocs/lsdocs-rst/tree/main/crates/rst-linter), configured by the
 `rst-linter.toml` files from the project root down to the document's
 directory. Its findings are diagnostics with `lint: true`, the rule as
 `code` and their fixes: lsdocs never counts them as build warnings or
