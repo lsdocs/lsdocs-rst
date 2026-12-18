@@ -274,6 +274,33 @@ fn builtins_list_the_standard_directives() {
 }
 
 #[test]
+fn builtins_have_descriptions() {
+    let b = crate::builtins();
+    let described = |d: &Option<String>| d.as_deref().is_some_and(|d| !d.trim().is_empty());
+    let mut missing = Vec::new();
+    for d in &b.directives {
+        if !described(&d.description) {
+            missing.push(format!("directive {}", d.name));
+        }
+        for (option, spec) in &d.options {
+            if !described(&spec.description) {
+                missing.push(format!("option {}:{option}", d.name));
+            }
+        }
+    }
+    for r in &b.roles {
+        if !described(&r.description) {
+            missing.push(format!("role {}", r.name));
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "no description:\n{}",
+        missing.join("\n")
+    );
+}
+
+#[test]
 fn problems_are_diagnostics_with_spans() {
     let text = "Para with `broken link.\n\nAnd unknown_.\n";
     let (_, diagnostics) = doc(text);
