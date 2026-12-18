@@ -6,6 +6,7 @@
 //! the fix is mechanical, carries the edits that make it; [`apply_fixes`]
 //! applies them.
 
+pub mod cli;
 mod config;
 mod discover;
 mod fix;

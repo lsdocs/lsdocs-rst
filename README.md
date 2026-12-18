@@ -9,7 +9,7 @@ reStructuredText for lsdocs and beyond:
 | Path | What |
 |---|---|
 | `crates/rst` | `lsdocs-rst`: a standalone reStructuredText parser, a port of docutils' state machine and transforms (docutils-style tree with spans), with docutils' settings, an XML writer and an optional `serde` feature. Depends on nothing of lsdocs. |
-| `crates/parser-rst` | `lsdocs-parser-rst`: the lsdocs plugin parsing reStructuredText with it, settings from `docutils.conf`. |
+| `crates/parser-rst` | `lsdocs-parser-rst`: the lsdocs plugin parsing reStructuredText with it, settings from `docutils.conf`; also an executable (`lsdocs-parser-rst`) offering the `rst-linter` command. |
 | `crates/rst-linter` | `rst-linter`: a reStructuredText linter (library and command) whose findings carry fixes, configured by `rst-linter.toml`. Depends only on `lsdocs-rst`. |
 | `bindings/python` | `lsdocs-rst` for Python (module `lsdocs_rst`). |
 | `bindings/node` | `@lsdocs/rst` for Node.js. |
