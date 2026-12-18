@@ -56,6 +56,7 @@
 
 mod conf;
 mod convert;
+mod descriptions;
 mod foreign;
 #[cfg(test)]
 mod foreign_tests;
@@ -70,8 +71,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use lsdocs_plugin_sdk::doctree::Value;
 use lsdocs_plugin_sdk::protocol::ConfigInfo;
 use lsdocs_plugin_sdk::protocol::{
-    ArgumentSyntax, Builtins, ContentSyntax, DirectiveSyntax, OptionSyntax, ParseParams,
-    ParseResult, RoleSyntax, Syntax,
+    ArgumentSyntax, Builtins, ContentSyntax, DirectiveSyntax, OptionSpec, OptionSyntax,
+    ParseParams, ParseResult, RoleSyntax, Syntax,
 };
 use lsdocs_plugin_sdk::{Context, Parser, Plugin, PluginResult, config};
 use lsdocs_rst::nodes::{Element, Kind, Node, Text};
@@ -268,10 +269,12 @@ pub fn builtins() -> Builtins {
                             OptionKind::RequiredText => OptionSyntax::Required,
                             _ => OptionSyntax::Value,
                         };
-                        (option, kind)
+                        let description = descriptions::option(name, &option).map(str::to_owned);
+                        (option, OptionSpec { kind, description })
                     })
                     .collect(),
                 content,
+                description: descriptions::directive(name).map(str::to_owned),
                 ..DirectiveSyntax::default()
             })
         })
@@ -280,6 +283,7 @@ pub fn builtins() -> Builtins {
         .into_iter()
         .map(|name| RoleSyntax {
             name: name.to_owned(),
+            description: descriptions::role(name).map(str::to_owned),
         })
         .collect();
     Builtins { directives, roles }
@@ -462,8 +466,8 @@ impl Directive for Declared {
             options: d
                 .options
                 .iter()
-                .map(|(name, kind)| {
-                    let kind = match kind {
+                .map(|(name, spec)| {
+                    let kind = match spec.kind {
                         OptionSyntax::Flag => OptionKind::Flag,
                         OptionSyntax::Value => OptionKind::Text,
                         OptionSyntax::Required => OptionKind::RequiredText,
