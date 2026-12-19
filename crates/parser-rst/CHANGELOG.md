@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/lsdocs/lsdocs-rst/compare/lsdocs-parser-rst/v0.1.0...lsdocs-parser-rst/v0.2.0) - 2026-12-19
+
+### Added
+
+- the lsdocs-parser-rst executable; parser-rst offers rst-linter ([#78](https://github.com/lsdocs/lsdocs-rst/pull/78))
+- *(parser-rst)* descriptions for the built-in directives and roles ([#77](https://github.com/lsdocs/lsdocs-rst/pull/77))
+- *(parser-rst)* fixes say whether they are safe ([#72](https://github.com/lsdocs/lsdocs-rst/pull/72))
+- rst-linter, a linter whose findings carry fixes ([#70](https://github.com/lsdocs/lsdocs-rst/pull/70))
+- *(parser-rst)* keep cell spans, image sizing and inline semantics ([#69](https://github.com/lsdocs/lsdocs-rst/pull/69))
+- let a registered role cover a domain (py:*) ([#58](https://github.com/lsdocs/lsdocs-rst/pull/58))
+- [**breaking**] explicit labels become ObjectTarget nodes ([#56](https://github.com/lsdocs/lsdocs-rst/pull/56))
+- *(parser-rst)* include :parser: through host/parse, fragment requests ([#51](https://github.com/lsdocs/lsdocs-rst/pull/51))
+- *(parser-rst)* [**breaking**] protocol 1.0-rc.1, source_dir from the project ([#49](https://github.com/lsdocs/lsdocs-rst/pull/49))
+- *(rst)* task lists, on by default in the lsdocs plugin ([#46](https://github.com/lsdocs/lsdocs-rst/pull/46))
+
+### Fixed
+
+- the executable's release-check artifacts don't clash ([#81](https://github.com/lsdocs/lsdocs-rst/pull/81))
+- *(rst-linter)* no blank-line findings on tables and directive arguments ([#75](https://github.com/lsdocs/lsdocs-rst/pull/75))
+- *(parser-rst)* keep rst-linter.toml problems with their document ([#74](https://github.com/lsdocs/lsdocs-rst/pull/74))
+- *(parser-rst)* external and indirect targets are not labels ([#60](https://github.com/lsdocs/lsdocs-rst/pull/60))
+- *(parser-rst)* spans for diagnostics about included files ([#47](https://github.com/lsdocs/lsdocs-rst/pull/47))
+
+### Other
+
+- only pkg-url in the cargo-binstall metadata ([#80](https://github.com/lsdocs/lsdocs-rst/pull/80))
+- [**breaking**] declare built-ins, make directive and role nodes ([#64](https://github.com/lsdocs/lsdocs-rst/pull/64))
+- build on the hook API ([#61](https://github.com/lsdocs/lsdocs-rst/pull/61))
+
 ## [0.1.0](https://github.com/lsdocs/lsdocs-rst/releases/tag/lsdocs-parser-rst/v0.1.0) - 2026-11-22
 
 ### Added
