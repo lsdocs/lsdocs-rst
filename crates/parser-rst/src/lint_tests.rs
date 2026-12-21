@@ -2,9 +2,10 @@
 #![allow(clippy::unwrap_used)]
 
 use lsdocs_plugin_sdk::Parser as _;
+use lsdocs_plugin_sdk::doctree::Span;
 use lsdocs_plugin_sdk::protocol::{
-    ConfigInfo, Diagnostic, Fragment, FragmentContext, InitializeParams, Origin, ParseParams,
-    ProjectInfo,
+    ConfigInfo, Diagnostic, Fragment, FragmentContext, InitializeParams, Origin, OriginSpan,
+    ParseParams, ProjectInfo,
 };
 
 /// Parses `text` as `a.rst` in a fresh project whose root holds
@@ -168,11 +169,21 @@ fn settings_list_the_linter_configs() {
     );
 }
 
-fn origin(source: &str, offset: u32, lines: Vec<u32>) -> Option<Origin> {
+/// A text span and the source span it came from, as `(start, end)` pairs.
+type SpanPair = ((u32, u32), (u32, u32));
+
+/// `spans` pairs fragment text offsets with source offsets.
+fn origin(source: &str, offset: u32, spans: &[SpanPair]) -> Option<Origin> {
     Some(Origin {
         source: source.into(),
         offset,
-        lines,
+        spans: spans
+            .iter()
+            .map(|&((ts, te), (ss, se))| OriginSpan {
+                text: Span::new(ts, te),
+                source: Span::new(ss, se),
+            })
+            .collect(),
     })
 }
 
@@ -183,7 +194,7 @@ async fn fragment_with_origin_is_linted() {
         "Text  \n",
         None,
         true,
-        origin("page.md", 100, vec![]),
+        origin("page.md", 100, &[]),
     )
     .await;
     let lint: Vec<_> = found.iter().filter(|d| d.lint).collect();
@@ -201,7 +212,11 @@ async fn fragment_with_line_map_has_no_fixes() {
         "a\n\nText  \n",
         None,
         true,
-        origin("m.py", 0, vec![10, 30, 50]),
+        origin(
+            "m.py",
+            0,
+            &[((0, 2), (10, 12)), ((2, 3), (30, 31)), ((3, 10), (50, 57))],
+        ),
     )
     .await;
     let lint: Vec<_> = found.iter().filter(|d| d.lint).collect();
@@ -212,7 +227,7 @@ async fn fragment_with_line_map_has_no_fixes() {
 
 #[tokio::test]
 async fn fragment_skips_final_newline() {
-    let found = parse_with("frag-eof", "Text", None, true, origin("page.md", 0, vec![])).await;
+    let found = parse_with("frag-eof", "Text", None, true, origin("page.md", 0, &[])).await;
     assert!(!found.iter().any(|d| d.lint), "{found:?}");
 }
 
