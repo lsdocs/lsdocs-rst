@@ -467,8 +467,20 @@ async fn fragment(
     text: &str,
     context: lsdocs_plugin_sdk::protocol::FragmentContext,
 ) -> lsdocs_plugin_sdk::protocol::ParseResult {
+    let fragment = lsdocs_plugin_sdk::protocol::Fragment {
+        context,
+        ..Default::default()
+    };
+    parse_fragment(text, fragment).await
+}
+
+/// Parses `text` as [`fragment`] does.
+async fn parse_fragment(
+    text: &str,
+    fragment: lsdocs_plugin_sdk::protocol::Fragment,
+) -> lsdocs_plugin_sdk::protocol::ParseResult {
     use lsdocs_plugin_sdk::Parser as _;
-    use lsdocs_plugin_sdk::protocol::{Fragment, Origin, ParseParams};
+    use lsdocs_plugin_sdk::protocol::{Origin, ParseParams};
     let plugin = crate::plugin();
     let setup = plugin.setup(&Default::default()).unwrap();
     let ctx = lsdocs_plugin_sdk::testing::context(&setup);
@@ -477,7 +489,7 @@ async fn fragment(
             ParseParams {
                 source: "page.md".into(),
                 text: text.into(),
-                fragment: Some(Fragment { context }),
+                fragment: Some(fragment),
                 origin: Some(Origin {
                     source: "page.md".into(),
                     offset: 100,
@@ -489,6 +501,20 @@ async fn fragment(
         )
         .await
         .unwrap()
+}
+
+#[tokio::test]
+async fn an_unknown_preset_changes_nothing() {
+    use lsdocs_plugin_sdk::protocol::{Fragment, FragmentContext};
+    let text = "Use \\c foo and *this*.\n";
+    let named = Fragment {
+        context: FragmentContext::Block,
+        dialect_preset: Some("doxygen".into()),
+    };
+    let with = parse_fragment(text, named).await;
+    let without = fragment(text, FragmentContext::Block).await;
+    assert_eq!(with.document.children, without.document.children);
+    assert_eq!(with.diagnostics, without.diagnostics);
 }
 
 #[tokio::test]
