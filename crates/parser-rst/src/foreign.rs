@@ -142,6 +142,7 @@ impl Fill<'_> {
             text,
             fragment: Some(Fragment {
                 context: FragmentContext::Block,
+                ..Fragment::default()
             }),
             // Clipped text no longer starts at the file's start.
             origin: (!clipped).then(|| Origin {

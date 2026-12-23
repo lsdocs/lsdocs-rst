@@ -50,6 +50,7 @@ async fn parse_with(
                 text: text.into(),
                 fragment: fragment.then_some(Fragment {
                     context: FragmentContext::Block,
+                    ..Default::default()
                 }),
                 origin,
                 ..Default::default()
