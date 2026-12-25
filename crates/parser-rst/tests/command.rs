@@ -93,7 +93,7 @@ fn executable_reports_its_protocol() {
     let (out, code) = exe(&["--version"]);
     assert_eq!(code, 0);
     assert!(out.contains("parser-rst"), "{out}");
-    assert!(out.contains("protocol 0.10.0"), "{out}");
+    assert!(out.contains("protocol 0.10.1"), "{out}");
 }
 
 #[test]

@@ -361,16 +361,16 @@ impl Cx<'_> {
                 CodeBlock {
                     span: s,
                     language,
-                    info: None,
                     value: code_text(e),
+                    ..CodeBlock::default()
                 }
                 .into()
             }
             Kind::DoctestBlock => CodeBlock {
                 span: s,
                 language: Some("pycon".into()),
-                info: None,
                 value: e.astext(),
+                ..CodeBlock::default()
             }
             .into(),
             Kind::MathBlock => Math {
