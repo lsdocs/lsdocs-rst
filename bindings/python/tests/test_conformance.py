@@ -5,9 +5,8 @@ with `nur gen rst`)."""
 import json
 from pathlib import Path
 
-import pytest
-
 import lsdocs_rst
+import pytest
 
 CASES = Path(__file__).resolve().parents[3] / "crates" / "rst" / "tests" / "cases"
 

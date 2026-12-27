@@ -20,6 +20,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import docutils
 from docutils.core import publish_doctree
@@ -41,7 +42,7 @@ OVERRIDES = {
 }
 
 
-def pseudoxml(text: str, files: bool, extra: dict) -> str:
+def pseudoxml(text: str, files: bool, extra: dict[str, Any]) -> str:
     parser = Parser()
     settings = get_default_settings(Parser)
     settings.warning_stream = io.StringIO()  # problems stay in the tree
@@ -51,10 +52,10 @@ def pseudoxml(text: str, files: bool, extra: dict) -> str:
     roles._roles.clear()  # custom roles are process-wide in docutils
     document = new_document("test data", settings)
     parser.parse(text, document)
-    return document.pformat()
+    return str(document.pformat())
 
 
-def transformed(text: str, files: bool, extra: dict):
+def transformed(text: str, files: bool, extra: dict[str, Any]) -> Any:
     roles._roles.clear()
     document = publish_doctree(
         text,
@@ -69,7 +70,7 @@ def transformed(text: str, files: bool, extra: dict):
     return document
 
 
-def xml(document) -> str:
+def xml(document: Any) -> str:
     settings = document.settings
     settings.newlines, settings.indents = False, True
     settings.xml_declaration = settings.doctype_declaration = True

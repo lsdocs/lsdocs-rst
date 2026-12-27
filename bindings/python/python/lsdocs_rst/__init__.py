@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from typing import Any, Union
+from typing import Any
 
 from . import _native
 
@@ -58,7 +58,7 @@ def _span_to(span: Span | None) -> dict[str, int] | None:
 class Text:
     """Text in the tree."""
 
-    __slots__ = ("text", "span")
+    __slots__ = ("span", "text")
 
     def __init__(self, text: str, span: Span | None = None) -> None:
         self.text = text
@@ -92,7 +92,7 @@ class Element:
     an attribute.
     """
 
-    __slots__ = ("kind", "attributes", "children", "span")
+    __slots__ = ("attributes", "children", "kind", "span")
 
     def __init__(
         self,
@@ -208,7 +208,7 @@ class Element:
         return f"<Element {self.kind} with {len(self.children)} children>"
 
 
-Node = Union[Element, Text]
+Node = Element | Text
 
 
 def _node_from(data: Mapping[str, Any]) -> Node:
@@ -373,14 +373,16 @@ def _directive_runner(directive: Any) -> Callable[[Any], tuple[Any, ...]]:
     return run
 
 
-def _role_runner(role: Callable[[RoleContext], Sequence[Node | str]]) -> Callable[[Any], tuple[Any, ...]]:
+def _role_runner(
+    role: Callable[[RoleContext], Sequence[Node | str]],
+) -> Callable[[Any], tuple[Any, ...]]:
     return lambda data: _outcome(lambda: role(RoleContext(data)))
 
 
 # -- parsing ------------------------------------------------------------------
 
 
-Loader = Callable[[str], Union[bytes, str]]
+Loader = Callable[[str], bytes | str]
 
 
 class Parser:
@@ -423,7 +425,7 @@ class Parser:
         self._settings = settings
         self._directives: dict[str, Any] = {}
         self._roles: dict[str, Any] = {}
-        self._native: Any = None
+        self._native: _native.NativeParser | None = None
 
     def _copy(self) -> Parser:
         new = Parser.__new__(Parser)
@@ -449,7 +451,7 @@ class Parser:
         new._roles[name] = role
         return new
 
-    def _parser(self) -> Any:
+    def _parser(self) -> _native.NativeParser:
         if self._native is None:
             files, urls = self._options["files"], self._options["urls"]
             self._native = _native.NativeParser(
@@ -484,7 +486,7 @@ class Parser:
         without putting them in the tree (``problematic`` elements refer to
         them by id)."""
         document, messages = self._parser().parse(text)
-        return _node_from(document), [_node_from(m) for m in messages]  # type: ignore[return-value]
+        return _node_from(document), [_node_from(m) for m in messages]  # type: ignore[misc, return-value]
 
 
 def parse(text: str, **options: Any) -> Element:

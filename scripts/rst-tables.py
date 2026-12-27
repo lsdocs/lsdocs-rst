@@ -9,6 +9,7 @@ Run through `nur gen rst`, which pins the docutils version.
 import re
 import sys
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 
 import docutils
@@ -29,7 +30,7 @@ def ranges(pattern: str) -> list[tuple[int, int]]:
     return predicate_ranges(lambda c: rx.fullmatch(c) is not None)
 
 
-def predicate_ranges(test) -> list[tuple[int, int]]:
+def predicate_ranges(test: Callable[[str], bool]) -> list[tuple[int, int]]:
     out: list[list[int]] = []
     for cp in range(sys.maxunicode + 1):
         if 0xD800 <= cp <= 0xDFFF:
@@ -46,7 +47,7 @@ def table(name: str, doc: str, pattern: str) -> str:
     return render(name, doc, ranges(pattern))
 
 
-def ranges_table(name: str, doc: str, test) -> str:
+def ranges_table(name: str, doc: str, test: Callable[[str], bool]) -> str:
     return render(name, doc, predicate_ranges(test))
 
 
@@ -55,8 +56,13 @@ def render(name: str, doc: str, items: list[tuple[int, int]]) -> str:
     return f"/// {doc}\npub(crate) const {name}: &[(u32, u32)] = &[\n{body}];\n\n"
 
 
+def escaped(text: str) -> str:
+    """`text` as escapes in a Rust literal."""
+    return "".join(f"\\u{{{ord(c):x}}}" for c in text)
+
+
 def chars(name: str, doc: str, text: str) -> str:
-    body = "".join(f"    '\\u{{{ord(c):x}}}',\n" for c in text)
+    body = "".join(f"    '{escaped(c)}',\n" for c in text)
     return f"/// {doc}\npub(crate) const {name}: &[char] = &[\n{body}];\n\n"
 
 
@@ -65,12 +71,13 @@ def main(out: Path) -> None:
     code += table(
         "START_PRECEDING",
         "What may precede an inline markup start-string: whitespace, openers, delimiters.",
-        r"\s|[%s%s]" % (pc.openers, pc.delimiters),
+        rf"\s|[{pc.openers}{pc.delimiters}]",
     )
     code += table(
         "END_FOLLOWING",
-        "What may follow an inline markup end-string: whitespace, escapes, closing delimiters, delimiters, closers.",
-        "\\s|[\x00%s%s%s]" % (pc.closing_delimiters, pc.delimiters, pc.closers),
+        "What may follow an inline markup end-string: whitespace, escapes, "
+        "closing delimiters, delimiters, closers.",
+        f"\\s|[\x00{pc.closing_delimiters}{pc.delimiters}{pc.closers}]",
     )
     code += table("WHITESPACE", "Python's `\\s`.", r"\s")
     code += ranges_table(
@@ -97,8 +104,7 @@ def main(out: Path) -> None:
     code += chars("OPENERS", "docutils' `openers`, index-aligned with `CLOSERS`.", pc.openers)
     code += chars("CLOSERS", "docutils' `closers`.", pc.closers)
     pairs = "".join(
-        f"    ('\\u{{{ord(k):x}}}', \"{''.join(f'\\u{{{ord(c):x}}}' for c in v)}\"),\n"
-        for k, v in sorted(pc.quote_pairs.items())
+        f"    ('{escaped(k)}', \"{escaped(v)}\"),\n" for k, v in sorted(pc.quote_pairs.items())
     )
     code += (
         "/// Additional open and close quote pairs (docutils' `quote_pairs`).\n"
