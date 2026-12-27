@@ -22,6 +22,7 @@ from docutils.frontend import get_default_settings
 from docutils.parsers.rst import Parser, roles
 from docutils.utils import new_document
 
+# fmt: off
 FRAGMENTS = [
     "Para text.", "Another line here", "", "", "", "    indented text",
     "  two spaces", "- item", "* star item", "+ plus", "1. one", "2. two",
@@ -48,7 +49,8 @@ FRAGMENTS = [
     "+---+---+\n| a | b |\n+---+---+", "+---+\n| x |\n+===+\n| y |\n+---+",
     "+-----+-----+\n| a   | b   |\n+-----+     +\n| c   | d   |\n+-----+-----+",
     "+------+\n| - li |\n| - st |\n+------+", "=== ===\na   b\n=== ===",
-    "===  ===\nx    y\n---  ---\nz\n===  ===", "=====  =====\nA      B\n=====  =====\n1      2\n=====  =====",
+    "===  ===\nx    y\n---  ---\nz\n===  ===",
+    "=====  =====\nA      B\n=====  =====\n1      2\n=====  =====",
     "+--+\n|a|\n+--+", "=====  =====", "+-----+-----+", "| a   | b   |",
     "a      b", "+=====+=====+", "-----  -----",
     # Directives, with options and content.
@@ -86,6 +88,7 @@ WORDS = [
     chr(0xAB) + "*" + chr(0xBB), "\\", "\\ ", "e.g.", "end_", "_start",
     "x__", "[2]", "[x]_", "`a\nb`_", "*c\nd*",
 ]
+# fmt: on
 
 
 def sentence(rng: random.Random) -> str:
@@ -121,16 +124,23 @@ def docutils_pxml(text: str) -> str:
     roles._roles.clear()  # custom roles are process-wide in docutils
     doc = new_document("test data", settings)
     Parser().parse(text, doc)
-    return doc.pformat()
+    return str(doc.pformat())
 
 
 def docutils_transformed(text: str) -> str:
     roles._roles.clear()
-    doc = publish_doctree(text, source_path="test data", settings_overrides={
-        "syntax_highlight": "none", "file_insertion_enabled": False,
-        "report_level": 5, "halt_level": 5, "warning_stream": io.StringIO(),
-    })
-    return doc.pformat()
+    doc = publish_doctree(
+        text,
+        source_path="test data",
+        settings_overrides={
+            "syntax_highlight": "none",
+            "file_insertion_enabled": False,
+            "report_level": 5,
+            "halt_level": 5,
+            "warning_stream": io.StringIO(),
+        },
+    )
+    return str(doc.pformat())
 
 
 def main() -> None:
@@ -139,8 +149,9 @@ def main() -> None:
     ap.add_argument("work", type=Path)
     ap.add_argument("--count", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--transforms", action="store_true",
-                    help="compare transformed trees (publish_doctree)")
+    ap.add_argument(
+        "--transforms", action="store_true", help="compare transformed trees (publish_doctree)"
+    )
     args = ap.parse_args()
 
     rng = random.Random(args.seed)
@@ -158,13 +169,13 @@ def main() -> None:
         (inputs / f"c{i}.rst").write_bytes(text.encode())
     files = [str(inputs / f"{name}.rst") for name in texts]
     for i in range(0, len(files), 40):  # keep command lines short
-        chunk = files[i:i + 40]
+        chunk = files[i : i + 40]
         flags = ["--transforms"] if args.transforms else []
-        if subprocess.run([args.binary, "--out", str(outputs)] + flags + chunk,
-                          capture_output=True).returncode != 0:
+        command = [args.binary, "--out", str(outputs), *flags]
+        if subprocess.run([*command, *chunk], capture_output=True).returncode != 0:
             # A crash: run the files one by one; a crashing one has no output.
             for f in chunk:
-                subprocess.run([args.binary, "--out", str(outputs)] + flags + [f], capture_output=True)
+                subprocess.run([*command, f], capture_output=True)
 
     mismatches = skipped = 0
     convert = docutils_transformed if args.transforms else docutils_pxml
@@ -188,8 +199,10 @@ def main() -> None:
             mismatches += 1
     pool.terminate()
     compared = args.count - skipped
-    print(f"seed {args.seed}: {compared - mismatches} of {compared} match docutils"
-          + (f" ({skipped} skipped)" if skipped else ""))
+    print(
+        f"seed {args.seed}: {compared - mismatches} of {compared} match docutils"
+        + (f" ({skipped} skipped)" if skipped else "")
+    )
     if mismatches:
         print(f"mismatches written to {args.work}/mismatch-*")
         raise SystemExit(1)

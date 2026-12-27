@@ -1,16 +1,22 @@
 """Directives, roles and file loaders written in Python, and conversion to
 docutils."""
 
-import pytest
+from collections.abc import Mapping
+from typing import Any
 
 import lsdocs_rst
+import pytest
 from lsdocs_rst import Directive, DirectiveError, Element, Text
 
 
 class Shout(Directive):
     required_arguments = 1
     final_argument_whitespace = True
-    option_spec = {"class": "class_option", "level": ["low", "high"], "loud": "flag"}
+    option_spec: Mapping[str, Any] = {
+        "class": "class_option",
+        "level": ["low", "high"],
+        "loud": "flag",
+    }
 
     def run(self, ctx):
         nodes, messages = ctx.parse_inline(ctx.arguments[0].upper())
@@ -45,14 +51,18 @@ def test_directive_with_options() -> None:
     doc = parser.parse(".. shout:: x\n   :level: medium\n")
     [message] = doc.findall("system_message")
     assert message["type"] == "ERROR"
-    assert 'invalid option value: (option: "level"; value: \'medium\')' in message.astext()
+    assert "invalid option value: (option: \"level\"; value: 'medium')" in message.astext()
 
 
 def test_nested_python_directives() -> None:
     parser = lsdocs_rst.Parser().directive("box", Box).directive("shout", Shout)
     doc = parser.parse(".. box::\n\n   .. box::\n\n      .. shout:: deep\n\n   Para.\n")
     assert [e.kind for e in doc.traverse()] == [
-        "document", "container", "container", "paragraph", "paragraph",
+        "document",
+        "container",
+        "container",
+        "paragraph",
+        "paragraph",
     ]
     assert doc.astext() == "DEEPPara."
 
@@ -119,7 +129,7 @@ def test_file_loader_functions() -> None:
     assert "[Errno 2] No such file or directory: 'nope.txt'" in message
     # Other exceptions are bugs: raised after the parse.
     with pytest.raises(ZeroDivisionError):
-        lsdocs_rst.Parser(files=lambda path: 1 / 0).parse(".. include:: a.txt\n")
+        lsdocs_rst.Parser(files=lambda path: str(1 / 0)).parse(".. include:: a.txt\n")
 
 
 def test_to_docutils() -> None:
