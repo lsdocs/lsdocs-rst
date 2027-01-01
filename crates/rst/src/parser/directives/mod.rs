@@ -290,7 +290,13 @@ impl Machine {
             }
         };
         match found {
-            Some((spec, run)) => {
+            Some((mut spec, run)) => {
+                if doc.extensions.settings.collapsible_admonitions
+                    && standard::ADMONITIONS.contains(&normname.as_str())
+                {
+                    let kind = crate::extension::OptionKind::Text;
+                    spec.extra = Extra::Public(vec![("collapsible".to_owned(), kind)]);
+                }
                 self.run_directive(doc, type_name, end, spec, &run, presets, in_substitution)
             }
             None if doc.extensions.keep_unknown => {

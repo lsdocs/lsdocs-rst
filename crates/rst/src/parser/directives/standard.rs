@@ -57,6 +57,20 @@ pub(super) const NAMES: &[&str] = &[
     "list-table",
 ];
 
+/// The directives that make an admonition.
+pub(super) const ADMONITIONS: &[&str] = &[
+    "attention",
+    "caution",
+    "danger",
+    "error",
+    "hint",
+    "important",
+    "note",
+    "tip",
+    "warning",
+    "admonition",
+];
+
 const CLASS_NAME: &[(&str, Opt)] = &[("class", Opt::Class), ("name", Opt::Unchanged)];
 
 const ALIGN: &[&str] = &["top", "middle", "bottom", "left", "center", "right"];
@@ -463,6 +477,10 @@ fn admonition(m: &mut Machine, doc: &mut Document, call: &mut Call) -> Result<Ve
     node.span = call.span;
     set_classes(&mut node, call);
     add_name(doc, call, &mut node);
+    if let Some(value) = call.option("collapsible") {
+        node.attributes
+            .set("collapsible", value.as_str().unwrap_or_default());
+    }
     if kind == Kind::Admonition {
         let title_text = call.arguments[0].clone();
         let (nodes, messages) = inline(doc, call, &title_text);

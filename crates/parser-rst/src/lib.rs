@@ -52,7 +52,8 @@
 //! `raw_enabled`, ...) and `file_insertion_enabled`. Other sections are
 //! skipped; docutils settings lsdocs-rst does not implement are reported
 //! once, as a warning. Task lists (`- [ ] item`, `- [x] item`; lsdocs-rst's
-//! `task_lists`) are on unless `task_lists: no` turns them off.
+//! `task_lists`) and `:collapsible:` on admonitions (lsdocs-rst's
+//! `collapsible_admonitions`) are on unless set to `no`.
 
 mod conf;
 mod convert;
@@ -246,6 +247,21 @@ const TEXT_CONTENT: &[&str] = &[
     "meta",
 ];
 
+/// The directives that make an admonition: lsdocs-rst adds the option
+/// `collapsible` to docutils'.
+const ADMONITIONS: &[&str] = &[
+    "attention",
+    "caution",
+    "danger",
+    "error",
+    "hint",
+    "important",
+    "note",
+    "tip",
+    "warning",
+    "admonition",
+];
+
 /// What reStructuredText builds in: every directive and role of
 /// `lsdocs_rst`'s standard set, declared as that set parses them.
 pub fn builtins() -> Builtins {
@@ -260,13 +276,16 @@ pub fn builtins() -> Builtins {
             } else {
                 ContentSyntax::Blocks
             };
+            let mut options = spec.options;
+            if ADMONITIONS.contains(&name) {
+                options.push(("collapsible".to_owned(), OptionKind::Text));
+            }
             Some(DirectiveSyntax {
                 name: name.to_owned(),
                 required_arguments: u32::try_from(spec.required_arguments).unwrap_or(u32::MAX),
                 optional_arguments: u32::try_from(spec.optional_arguments).unwrap_or(u32::MAX),
                 final_argument_whitespace: spec.final_argument_whitespace,
-                options: spec
-                    .options
+                options: options
                     .into_iter()
                     .map(|(option, kind)| {
                         let kind = match kind {

@@ -3,11 +3,11 @@
 use std::collections::{HashMap, HashSet};
 
 use lsdocs_plugin_sdk::doctree::{
-    self as dt, Admonition, BlockQuote, Caption, CodeBlock, Custom, DefinitionDescription,
-    DefinitionList, DefinitionTerm, Document, Emphasis, Figure, FootnoteDefinition,
-    FootnoteReference, Heading, Image, InlineCode, LineBreak, Link, LinkTarget, List, ListItem,
-    Math, Metadata, Paragraph, Raw, Section, Strong, Table, TableCell, TableRow, ThematicBreak,
-    Value,
+    self as dt, Admonition, BlockQuote, Caption, CodeBlock, Collapsible, Custom,
+    DefinitionDescription, DefinitionList, DefinitionTerm, Document, Emphasis, Figure,
+    FootnoteDefinition, FootnoteReference, Heading, Image, InlineCode, LineBreak, Link, LinkTarget,
+    List, ListItem, Math, Metadata, Paragraph, Raw, Section, Strong, Table, TableCell, TableRow,
+    ThematicBreak, Value,
 };
 use lsdocs_plugin_sdk::protocol::{Diagnostic, Severity};
 use lsdocs_rst::nodes::{AttrValue, Element, Kind, Node, Span};
@@ -81,6 +81,16 @@ fn ids(e: &Element) -> &[String] {
 
 fn classes(e: &Element) -> &[String] {
     e.attributes.get_list("classes")
+}
+
+/// The kind of an `admonition`: its first class, but for the one docutils
+/// makes from the title's source (`admonition-<title>`) without `:class:`.
+fn admonition_kind(e: &Element) -> String {
+    classes(e)
+        .iter()
+        .find(|c| !c.starts_with("admonition-"))
+        .map_or("admonition", String::as_str)
+        .to_owned()
 }
 
 fn attr<'e>(e: &'e Element, name: &str) -> Option<&'e str> {
@@ -425,6 +435,7 @@ impl Cx<'_> {
                 span: s,
                 kind: e.kind.tag().to_owned(),
                 title: None,
+                collapsible: attr(e, "collapsible").map(|v| Collapsible::from_option(Some(v))),
                 children: self.blocks(&e.children, depth),
             }
             .into(),
@@ -438,8 +449,9 @@ impl Cx<'_> {
                     .collect();
                 Admonition {
                     span: s,
-                    kind: "admonition".into(),
+                    kind: admonition_kind(e),
                     title,
+                    collapsible: attr(e, "collapsible").map(|v| Collapsible::from_option(Some(v))),
                     children: self.blocks(&rest, depth),
                 }
                 .into()

@@ -48,6 +48,8 @@ export interface Settings {
   strip_comments?: boolean
   /** Task lists (`- [ ] item`, `- [x] item`); not a docutils setting. Off by default. */
   task_lists?: boolean
+  /** The option `collapsible` on admonitions; not a docutils setting. Off by default. */
+  collapsible_admonitions?: boolean
 }
 
 /** docutils' option conversion functions, by name. */
