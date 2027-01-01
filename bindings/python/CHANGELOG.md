@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1](https://github.com/lsdocs/lsdocs-rst/compare/lsdocs-rst-python/v0.1.0...lsdocs-rst-python/v0.1.1) - 2027-01-01
+
+### Added
+
+- *(rst)* bundle docutils' standard include files ([#67](https://github.com/lsdocs/lsdocs-rst/pull/67))
+
+### Other
+
+- lint, format and type-check the Python code ([#90](https://github.com/lsdocs/lsdocs-rst/pull/90))
+- *(deps)* update dependency docutils to v0.23.1 ([#52](https://github.com/lsdocs/lsdocs-rst/pull/52))
+
 ## [0.1.0](https://github.com/lsdocs/lsdocs-rst/releases/tag/lsdocs-rst-python/v0.1.0) - 2026-11-22
 
 ### Added
