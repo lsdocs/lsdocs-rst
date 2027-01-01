@@ -159,3 +159,16 @@ fn json_format() {
     assert_eq!(item["rule"], "trailing-whitespace");
     assert_eq!(item["column"], 5);
 }
+
+/// lsdocs' option of admonitions is no problem.
+#[test]
+fn collapsible_admonitions_are_fine() {
+    let d = dir("collapsible");
+    fs::write(
+        d.join("a.rst"),
+        ".. note::\n   :collapsible: open\n\n   Text.\n",
+    )
+    .unwrap();
+    let (out, code) = run(&d, &["a.rst"]);
+    assert_eq!((out.as_str(), code), ("", 0));
+}

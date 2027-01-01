@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use clap::{Parser as _, ValueEnum};
 use lsdocs_rst::nodes::{AttrValue, Element, Kind};
-use lsdocs_rst::{DirectoryLoader, Parser};
+use lsdocs_rst::{DirectoryLoader, Parser, Settings};
 
 use crate::{Config, Discovered, Finding, Severity, Suppressions, apply_fixes, config_for, lint};
 
@@ -210,6 +210,11 @@ fn lint_file(cwd: &Path, file: &Path, config: &Config, fix: bool) -> Result<Vec<
         .parent()
         .map_or_else(|| cwd.to_path_buf(), Path::to_path_buf);
     let parser = Parser::new()
+        .settings(Settings {
+            // lsdocs' and Sphinx's admonitions have it.
+            collapsible_admonitions: true,
+            ..Settings::default()
+        })
         .source(file.to_string_lossy())
         .keep_unknown_directives(true)
         .file_loader(DirectoryLoader::new(dir));

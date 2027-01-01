@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 use lsdocs_plugin_sdk::doctree::{Document, Node, plain_text};
-use lsdocs_plugin_sdk::protocol::{Diagnostic, Severity, Syntax};
+use lsdocs_plugin_sdk::protocol::{Diagnostic, OptionSyntax, Severity, Syntax};
 use serde_json::json;
 
 use super::parse;
@@ -271,6 +271,83 @@ fn builtins_list_the_standard_directives() {
     for name in &directives {
         assert!(lsdocs_rst::standard_spec(name).is_some(), "{name}");
     }
+}
+
+/// The one admonition of a page.
+fn admonition(text: &str) -> lsdocs_plugin_sdk::doctree::Admonition {
+    let (d, diagnostics) = doc(text);
+    assert!(diagnostics.is_empty(), "{text}: {diagnostics:?}");
+    d.descendants()
+        .find_map(|n| match n {
+            Node::Admonition(a) => Some(a.clone()),
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn collapsible_admonitions() {
+    use lsdocs_plugin_sdk::doctree::Collapsible;
+    for (option, expected) in [
+        ("   :collapsible: open\n", Some(Collapsible::Open)),
+        ("   :collapsible:  OPEN \n", Some(Collapsible::Open)),
+        ("   :collapsible: closed\n", Some(Collapsible::Closed)),
+        ("   :collapsible: false\n", Some(Collapsible::Closed)),
+        ("   :collapsible:\n", Some(Collapsible::Closed)),
+        ("   :class: x\n", None),
+    ] {
+        for directive in ["note::", "admonition:: Mine"] {
+            let a = admonition(&format!(".. {directive}\n{option}\n   Text.\n"));
+            assert_eq!(a.collapsible, expected, "{directive} {option:?}");
+        }
+    }
+}
+
+#[test]
+fn an_admonitions_class_is_its_kind() {
+    for (directive, kind) in [
+        ("admonition:: Mine\n   :class: tip extra", "tip"),
+        ("admonition:: Mine\n   :class: Reading_List", "reading-list"),
+        ("admonition:: Mine", "admonition"),
+        ("admonition:: Tip", "admonition"),
+        ("admonition:: Use :code:`x` *now*", "admonition"),
+        ("admonition:: E :math:`a^2` x", "admonition"),
+        ("admonition:: `text <http://a.b>`_ now", "admonition"),
+        (r"admonition:: a\*b\ c", "admonition"),
+        // The class of a directive's own kind changes nothing.
+        ("note::\n   :class: tip", "note"),
+    ] {
+        let a = admonition(&format!(".. {directive}\n\n   Text.\n"));
+        assert_eq!(a.kind, kind, "{directive}");
+    }
+    // A class from the `class` directive is a written one too.
+    let a = admonition(".. class:: tip\n\n.. admonition:: Mine\n\n   Text.\n");
+    assert_eq!(a.kind, "tip");
+    let a = admonition(".. class:: tip\n\n.. admonition:: Use :code:`x`\n\n   Text.\n");
+    assert_eq!(a.kind, "tip");
+}
+
+#[test]
+fn builtin_admonitions_fold() {
+    let b = crate::builtins();
+    for name in [
+        "attention",
+        "caution",
+        "danger",
+        "error",
+        "hint",
+        "important",
+        "note",
+        "tip",
+        "warning",
+        "admonition",
+    ] {
+        let d = b.directives.iter().find(|d| d.name == name).unwrap();
+        let option = &d.options["collapsible"];
+        assert_eq!(option.kind, OptionSyntax::Value, "{name}");
+    }
+    let topic = b.directives.iter().find(|d| d.name == "topic").unwrap();
+    assert!(!topic.options.contains_key("collapsible"));
 }
 
 #[test]

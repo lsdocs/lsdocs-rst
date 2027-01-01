@@ -78,6 +78,11 @@ pub struct Settings {
     /// loses that marker and gets a boolean `checked` attribute. Off by
     /// default, as docutils has no task lists.
     pub task_lists: bool,
+    /// The option `collapsible` on admonitions, an extension of lsdocs-rst
+    /// (not a docutils setting): its value, as written, becomes the
+    /// element's `collapsible` attribute. Off by default, as docutils'
+    /// admonitions do not have it.
+    pub collapsible_admonitions: bool,
 }
 
 impl Default for Settings {
@@ -102,6 +107,7 @@ impl Default for Settings {
             auto_id_prefix: "%".to_owned(),
             strip_comments: false,
             task_lists: false,
+            collapsible_admonitions: false,
         }
     }
 }

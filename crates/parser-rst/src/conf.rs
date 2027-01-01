@@ -24,10 +24,11 @@ pub(crate) struct Conf {
 }
 
 /// The settings before `docutils.conf`: docutils' defaults, with
-/// lsdocs-rst's task lists on.
+/// lsdocs-rst's task lists and collapsible admonitions on.
 pub(crate) fn defaults() -> Settings {
     Settings {
         task_lists: true,
+        collapsible_admonitions: true,
         ..Settings::default()
     }
 }

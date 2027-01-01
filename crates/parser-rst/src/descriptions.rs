@@ -85,6 +85,9 @@ pub(crate) fn option(directive: &str, option: &str) -> Option<&'static str> {
         ("image" | "figure", "align") => {
             Some("How the image is aligned: `left`, `center` or `right`.")
         }
+        ("admonition", "class") => Some(
+            "Classes to add to the element. The first is the admonition's kind: `tip` looks like a tip.",
+        ),
         ("raw", "file") => Some("A file to read the content from."),
         ("raw", "url") => Some("A URL to read the content from."),
         ("raw", "encoding") => Some("The encoding of the file read."),
@@ -102,6 +105,9 @@ pub(crate) fn option(directive: &str, option: &str) -> Option<&'static str> {
         return special;
     }
     Some(match option {
+        "collapsible" => {
+            "Lets the reader fold the admonition: `open` starts open, `closed` (or any other value, or none) closed."
+        }
         "class" => "Classes to add to the element.",
         "name" => "A name to link to the element by.",
         "align" => "How the table is aligned: `left`, `center` or `right`.",

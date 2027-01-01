@@ -42,6 +42,13 @@ have and which is off in `lsdocs-rst` itself. Turn them off with
 task_lists: no
 ```
 
+Admonitions have an option that docutils' do not, `:collapsible:`: the
+reader can fold the admonition, which starts open for `open` and closed for
+`closed`, any other value or none. The first `:class:` of an `admonition` is
+its kind, so that `:class: tip` looks like a `tip`. The setting
+`collapsible_admonitions`, off in `lsdocs-rst` itself, turns the option off
+as above.
+
 ## Linting
 
 Each whole `.rst` document is also checked with
@@ -72,7 +79,8 @@ Keep this list current. Reading `docutils.conf` (`src/conf.rs`):
   docutils ranks them `[general]` < `[parsers]` <
   `[restructuredtext parser]` whatever their order.
 - An empty boolean value reads as false; docutils rejects it.
-- `task_lists` is lsdocs-rst's own setting, not docutils'.
+- `task_lists` and `collapsible_admonitions` are lsdocs-rst's own settings,
+  not docutils'.
 - `doctitle_xform` is always off (lsdocs takes the title itself), so a
   `doctitle_xform` setting is overridden, without a warning.
 - Warnings about settings it does not implement are logged at the first
